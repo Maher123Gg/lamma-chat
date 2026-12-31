@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { io } from "socket.io-client";
+import "./style.css";
+
+type Msg = { id: string; name: string; text: string; at: number };
+type Reply = { error?: string; name: string; token?: string; history: Msg[] };
+const socket = io();
+const colors = ["bg-sun", "bg-mint", "bg-coral", "bg-white"];
+const colorOf = (n: string) => colors[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length];
+
+function App() {
+  const [me, setMe] = useState("");
+  const [mode, setMode] = useState<"guest" | "login" | "register">("guest");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [text, setText] = useState("");
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [online, setOnline] = useState<string[]>([]);
+  const end = useRef<HTMLDivElement>(null);
+  const creds = useRef<object | null>(null);
+
+  const join = (data: object) => socket.emit("join", data, (r: Reply) => {
+    if (r.error) { setError(r.error); setMe(""); creds.current = null; localStorage.removeItem("token"); return; }
+    if (r.token) localStorage.setItem("token", r.token);
+    creds.current = r.token ? { mode: "token", token: r.token } : { mode: "guest", name: r.name };
+    setError(""); setMe(r.name); setMsgs(r.history);
+  });
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) creds.current = { mode: "token", token };
+    const onConnect = () => { if (creds.current) join(creds.current); };
+    socket.on("connect", onConnect);
+    if (socket.connected) onConnect();
+    socket.on("message", (m: Msg) => setMsgs((x) => [...x.slice(-99), m]));
+    socket.on("online", setOnline);
+    return () => { socket.off(); };
+  }, []);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
+
+  const enter = (e: FormEvent) => { e.preventDefault(); join({ mode, name, password }); };
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim()) { socket.emit("message", text); setText(""); }
+  };
+
+  if (!me) return (
+    <main className="grid min-h-dvh place-items-center p-4">
+      <form onSubmit={enter} className="pop w-full max-w-sm space-y-3 rounded-3xl border-4 border-ink bg-white p-6">
+        <h1 className="text-4xl font-extrabold text-grape">لمة العرب</h1>
+        <div className="flex gap-2">
+          {([["guest", "ضيف"], ["login", "دخول"], ["register", "حساب جديد"]] as const).map(([k, label]) => (
+            <button type="button" key={k} onClick={() => { setMode(k); setError(""); }}
+              className={`flex-1 rounded-full py-1 ${mode === k ? "bg-sun font-semibold" : "bg-sky"}`}>{label}</button>
+          ))}
+        </div>
+        <input className="field" placeholder="الاسم المستعار" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} />
+        {mode !== "guest" && <input className="field" type="password" placeholder="كلمة السر" value={password} onChange={(e) => setPassword(e.target.value)} />}
+        {error && <p role="alert" className="text-red-700">{error}</p>}
+        <button className="btn w-full">{mode === "register" ? "أنشئ الحساب" : "ادخل الدردشة"}</button>
+      </form>
+    </main>
+  );
+
+  return (
+    <div className="mx-auto flex h-dvh max-w-5xl gap-3 p-3">
+      <aside className="hidden w-52 overflow-y-auto rounded-3xl bg-grape p-4 text-white sm:block">
+        <h2 className="mb-2 text-xl font-semibold">المتصلون {online.length}</h2>
+        {online.map((n) => <p key={n} className="truncate">{n}</p>)}
+      </aside>
+      <main className="flex min-w-0 flex-1 flex-col rounded-3xl bg-white p-3">
+        <header className="flex justify-between border-b-2 border-sky pb-2">
+          <h1 className="text-2xl font-extrabold">العامة</h1>
+          <button onClick={() => {
+            const token = localStorage.getItem("token");
+            if (token) socket.emit("logout", token);
+            localStorage.removeItem("token");
+            location.reload();
+          }}>خروج</button>
+        </header>
+        <div className="flex-1 space-y-2 overflow-y-auto py-3">
+          {msgs.map((m) => (
+            <div key={m.id} className={`pop w-fit max-w-[85%] break-words rounded-2xl border-2 border-ink/10 px-4 py-2 ${colorOf(m.name)} ${m.name === me ? "me-auto" : "ms-auto"}`}>
+              <b className="block text-sm">{m.name}</b>{m.text}
+            </div>
+          ))}
+          <div ref={end} />
+        </div>
+        <form onSubmit={send} className="flex gap-2">
+          <input className="field" placeholder="اكتب رسالتك" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+          <button className="btn">إرسال</button>
+        </form>
+      </main>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
