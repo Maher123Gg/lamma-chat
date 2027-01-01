@@ -29,6 +29,8 @@ const history: Message[] = [];
 const users = new Map<string, { name: string; passwordHash: string }>();
 const tokens = new Map<string, string>();
 const socketNames = new Map<string, string>();
+const authenticated = new Map<string,string>();
+const muted = new Set<string>();
 
 async function initDatabase() {
   if (!pool) return;
@@ -100,6 +102,7 @@ io.on("connection", (socket) => {
   socket.on("logout", (raw: unknown) => {
     const token = typeof raw === "string" ? raw : "";
     if (token) tokens.delete(token);
+    authenticated.delete(socket.id); socketNames.delete(socket.id); publishOnline();
   });
 
   socket.on("join", async (input: JoinInput, ack: (reply: JoinReply) => void) => {
@@ -160,6 +163,8 @@ io.on("connection", (socket) => {
       }
 
       socketNames.set(socket.id, name);
+      authenticated.delete(socket.id);
+      if (mode === "login" || mode === "register" || mode === "token") authenticated.set(socket.id,name);
       publishOnline();
       const vipLevel = pool && (mode === "login" || mode === "register" || mode === "token") ? Number((await pool.query("SELECT vip_level FROM lamma_users WHERE name=$1",[name])).rows[0]?.vip_level || 0) : 0;
       ack({ name, token: token || (mode === "token" ? input.token : undefined), vipLevel, history: history.slice(-100) });
@@ -168,9 +173,22 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("admin", async (input: {action?:string;name?:string}, ack?: (r: {ok:boolean})=>void) => {
+    try {
+      const actor=authenticated.get(socket.id);
+      if (!actor || !pool || !(await pool.query("SELECT 1 FROM lamma_users WHERE name=$1 AND vip_level=8",[actor])).rowCount) { ack?.({ok:false}); return; }
+      const target=cleanName(input?.name);
+      if(input?.action==="clear"){history.length=0;io.emit("historyCleared");}
+      else if(target && target!==actor && input?.action==="mute"){muted.add(target);}
+      else if(target && input?.action==="unmute"){muted.delete(target);}
+      else if(target && target!==actor && input?.action==="kick"){for(const [id,n] of socketNames) if(n===target) io.sockets.sockets.get(id)?.disconnect(true);}
+      else {ack?.({ok:false});return;}
+      ack?.({ok:true});
+    } catch {ack?.({ok:false});}
+  });
   socket.on("message", (raw: unknown) => {
     const name = socketNames.get(socket.id);
-    if (!name) return;
+    if (!name || muted.has(name)) return;
     const text = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ").slice(0, 500) : "";
     if (!text) return;
     const message: Message = { id: randomUUID(), name, text, at: Date.now() };
@@ -180,6 +198,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
+    authenticated.delete(socket.id);
     socketNames.delete(socket.id);
     publishOnline();
   });
