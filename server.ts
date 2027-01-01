@@ -1,6 +1,6 @@
 import express from "express";
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomInt, createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { Server } from "socket.io";
@@ -31,6 +31,10 @@ const tokens = new Map<string, string>();
 const socketNames = new Map<string, string>();
 const authenticated = new Map<string,string>();
 const muted = new Set<string>();
+let lastMail = 0;
+let challenge: {hash:string; expires:number; attempts:number} | undefined;
+const digest = (code:string) => createHash("sha256").update(code).digest("hex");
+
 
 async function initDatabase() {
   if (!pool) return;
@@ -99,6 +103,26 @@ async function login(name: string, password: string) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("emailTest", async (ack: (r:{ok:boolean;message:string})=>void) => {
+    if(typeof ack !== "function") return;
+    if(!authenticated.has(socket.id) || authenticated.get(socket.id)!=="maher" || !pool || !process.env.RESEND_API_KEY || !process.env.LAMMA_ADMIN_EMAIL) {ack({ok:false,message:"يلزم دخول المدير وإعداد البريد"});return;}
+    if(Date.now()-lastMail<60000){ack({ok:false,message:"انتظر دقيقة"});return;}
+    lastMail=Date.now();
+    const code=String(randomInt(100000,1000000));
+    try {
+      const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:"Lamma Chat <onboarding@resend.dev>",to:[process.env.LAMMA_ADMIN_EMAIL],subject:"رمز اختبار لمة العرب",text:"رمز الاختبار: "+code+" صالح لمدة خمس دقائق"})});
+      if(!response.ok){ack({ok:false,message:"رفض مزود البريد الطلب ("+response.status+")"});return;}
+      challenge={hash:digest(code),expires:Date.now()+300000,attempts:5};
+      ack({ok:true,message:"قبل مزود البريد طلب الإرسال. تحقق من صندوق البريد."});
+    } catch {ack({ok:false,message:"تعذر الاتصال بمزود البريد"});}
+  });
+  socket.on("emailTestVerify",(code:unknown,ack:(r:{ok:boolean;message:string})=>void)=>{
+    if(typeof ack!=="function")return;
+    if(authenticated.get(socket.id)!=="maher" || !challenge || challenge.expires<Date.now() || challenge.attempts<=0){ack({ok:false,message:"الرمز غير متاح أو منتهي"});return;}
+    challenge.attempts--;
+    if(typeof code!=="string" || !/^\\d{6}$/.test(code) || digest(code)!==challenge.hash){ack({ok:false,message:"رمز غير صحيح"});return;}
+    challenge=undefined;ack({ok:true,message:"نجح اختبار تأكيد البريد"});
+  });
   socket.on("logout", (raw: unknown) => {
     const token = typeof raw === "string" ? raw : "";
     if (token) tokens.delete(token);
