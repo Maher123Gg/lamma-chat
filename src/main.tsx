@@ -38,6 +38,7 @@ function App() {
     if (socket.connected) onConnect();
     socket.on("message", (m: Msg) => setMsgs((x) => [...x.slice(-99), m]));
     socket.on("online", setOnline);
+    socket.on("historyCleared",()=>setMsgs([]));
     return () => { socket.off(); };
   }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
@@ -83,6 +84,7 @@ function App() {
             location.reload();
           }}>خروج</button>
         </header>
+        {vip === 8 && <section className="rounded-xl border p-2 text-sm"><b>لوحة الإدارة VIP8</b><button className="btn" onClick={()=>{if(confirm("مسح رسائل العامة؟")) socket.emit("admin",{action:"clear"},(r:{ok:boolean})=>{if(!r.ok) alert("تعذر التنفيذ");});}}>مسح الرسائل</button><div className="max-h-32 overflow-y-auto">{online.filter(n=>n!==me).map(n=><div key={n} className="flex flex-wrap gap-2"><span>{n}</span>{[["mute","كتم"],["unmute","إلغاء الكتم"],["kick","طرد"]].map(([action,label])=><button key={action} onClick={()=>socket.emit("admin",{action,name:n},(r:{ok:boolean})=>alert(r.ok?"تم التنفيذ":"تعذر التنفيذ"))}>{label}</button>)}</div>)}</div></section>}
         <div className="flex-1 space-y-2 overflow-y-auto py-3">
           {msgs.map((m) => (
             <div key={m.id} className={`pop w-fit max-w-[85%] break-words rounded-2xl border-2 border-ink/10 px-4 py-2 ${colorOf(m.name)} ${m.name === me ? "me-auto" : "ms-auto"}`}>
