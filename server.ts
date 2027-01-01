@@ -8,8 +8,8 @@ import bcrypt from "bcryptjs";
 import pg from "pg";
 
 type Message = { id: string; name: string; text: string; at: number };
-type JoinInput = { mode?: "guest" | "login" | "register" | "token"; name?: string; password?: string; token?: string };
-type JoinReply = { error?: string; name: string; token?: string; history: Message[] };
+type JoinInput = { mode?: "guest" | "login" | "register" | "token"; name?: string; email?: string; password?: string; token?: string };
+type JoinReply = { error?: string; name: string; token?: string; vipLevel?: number; history: Message[] };
 
 const app = express();
 const httpServer = createServer(app);
@@ -38,6 +38,13 @@ async function initDatabase() {
       password_hash TEXT NOT NULL
     )
   `);
+  await pool.query("ALTER TABLE lamma_users ADD COLUMN IF NOT EXISTS email TEXT, ADD COLUMN IF NOT EXISTS vip_level INTEGER NOT NULL DEFAULT 0");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_users_email_idx ON lamma_users (LOWER(email))");
+  const adminEmail = process.env.LAMMA_ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.LAMMA_ADMIN_PASSWORD;
+  if (adminEmail && adminPassword && adminPassword.length >= 12) {
+    await pool.query("INSERT INTO lamma_users(name,email,password_hash,vip_level) VALUES ($1,$2,$3,8) ON CONFLICT DO NOTHING", ["maher",adminEmail,await bcrypt.hash(adminPassword,12)]);
+  }
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_users_name_lower_idx ON lamma_users (LOWER(name))");
 }
 
@@ -53,12 +60,15 @@ function publishOnline() {
   io.emit("online", [...new Set(socketNames.values())]);
 }
 
-async function register(name: string, password: string) {
-  if (password.length < 4) return { error: "كلمة السر يجب أن تكون 4 أحرف على الأقل" };
+async function register(name: string, password: string, email: string) {
+  if (!pool) return { error: "قاعدة البيانات غير متاحة" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "أدخل بريداً صحيحاً" };
+  if (name === "maher" || email === "maherawdii@gmail.com" || email === process.env.LAMMA_ADMIN_EMAIL?.toLowerCase()) return { error: "هذا الحساب محجوز" };
+  if (password.length < 8) return { error: "كلمة السر يجب أن تكون 8 أحرف على الأقل" };
   const passwordHash = await bcrypt.hash(password, 10);
   if (pool) {
     try {
-      await pool.query("INSERT INTO lamma_users (name, password_hash) VALUES ($1, $2)", [name, passwordHash]);
+      await pool.query("INSERT INTO lamma_users (name, password_hash, email) VALUES ($1, $2, $3)", [name, passwordHash, email]);
     } catch (error: unknown) {
       if (error && typeof error === "object" && "code" in error && error.code === "23505") {
         return { error: "الاسم موجود بالفعل" };
@@ -75,7 +85,7 @@ async function register(name: string, password: string) {
 async function login(name: string, password: string) {
   let user: { name: string; passwordHash: string } | undefined;
   if (pool) {
-    const result = await pool.query("SELECT name, password_hash FROM lamma_users WHERE LOWER(name) = $1", [name]);
+    const result = await pool.query("SELECT name, password_hash FROM lamma_users WHERE LOWER(name) = $1 OR LOWER(email) = $1", [name]);
     if (result.rows[0]) user = { name: result.rows[0].name, passwordHash: result.rows[0].password_hash };
   } else {
     user = users.get(name.toLowerCase());
@@ -111,13 +121,13 @@ io.on("connection", (socket) => {
           ack({ error: "أدخل الاسم وكلمة السر", name: "", history: [] });
           return;
         }
-        const result = await register(name, password);
+        const result = await register(name, password, typeof input.email === "string" ? input.email.trim().toLowerCase().slice(0,254) : "");
         if (result.error) {
           ack({ error: result.error, name: "", history: [] });
           return;
         }
       } else if (mode === "login") {
-        name = cleanName(input.name);
+        name = typeof input.name === "string" ? input.name.trim().toLowerCase().slice(0,254) : "";
         const password = cleanPassword(input.password);
         if (!name || !password) {
           ack({ error: "أدخل الاسم وكلمة السر", name: "", history: [] });
@@ -131,6 +141,7 @@ io.on("connection", (socket) => {
         name = result.name || name;
       } else {
         name = cleanName(input?.name) || `ضيف ${randomUUID().slice(0, 4)}`;
+        if (name === "maher") { ack({error:"الاسم محجوز",name:"",history:[]}); return; }
         if (pool) {
           const result = await pool.query("SELECT 1 FROM lamma_users WHERE LOWER(name) = $1", [name]);
           if (result.rows.length > 0) {
@@ -150,7 +161,8 @@ io.on("connection", (socket) => {
 
       socketNames.set(socket.id, name);
       publishOnline();
-      ack({ name, token, history: history.slice(-100) });
+      const vipLevel = pool && (mode === "login" || mode === "register" || mode === "token") ? Number((await pool.query("SELECT vip_level FROM lamma_users WHERE name=$1",[name])).rows[0]?.vip_level || 0) : 0;
+      ack({ name, token: token || (mode === "token" ? input.token : undefined), vipLevel, history: history.slice(-100) });
     } catch {
       ack({ error: "تعذر إكمال الدخول", name: "", history: [] });
     }
