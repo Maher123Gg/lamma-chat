@@ -4,7 +4,7 @@ import { io } from "socket.io-client";
 import "./style.css";
 
 type Msg = { id: string; name: string; text: string; at: number };
-type Reply = { error?: string; name: string; token?: string; history: Msg[] };
+type Reply = { error?: string; name: string; token?: string; vipLevel?: number; history: Msg[] };
 const socket = io();
 const colors = ["bg-sun", "bg-mint", "bg-coral", "bg-white"];
 const colorOf = (n: string) => colors[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length];
@@ -13,6 +13,8 @@ function App() {
   const [me, setMe] = useState("");
   const [mode, setMode] = useState<"guest" | "login" | "register">("guest");
   const [name, setName] = useState("");
+  const [email,setEmail] = useState("");
+  const [vip,setVip] = useState(0);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [text, setText] = useState("");
@@ -25,7 +27,7 @@ function App() {
     if (r.error) { setError(r.error); setMe(""); creds.current = null; localStorage.removeItem("token"); return; }
     if (r.token) localStorage.setItem("token", r.token);
     creds.current = r.token ? { mode: "token", token: r.token } : { mode: "guest", name: r.name };
-    setError(""); setMe(r.name); setMsgs(r.history);
+    setError(""); setMe(r.name); setVip(r.vipLevel || 0); setMsgs(r.history);
   });
 
   useEffect(() => {
@@ -40,7 +42,7 @@ function App() {
   }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
 
-  const enter = (e: FormEvent) => { e.preventDefault(); join({ mode, name, password }); };
+  const enter = (e: FormEvent) => { e.preventDefault(); join({ mode, name: mode === "login" ? email : name, email, password }); };
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (text.trim()) { socket.emit("message", text); setText(""); }
@@ -56,7 +58,8 @@ function App() {
               className={`flex-1 rounded-full py-1 ${mode === k ? "bg-sun font-semibold" : "bg-sky"}`}>{label}</button>
           ))}
         </div>
-        <input className="field" placeholder="الاسم المستعار" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} />
+        {mode !== "login" && <input className="field" placeholder="الاسم المستعار" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} />}
+        {mode !== "guest" && <input className="field" type="email" required placeholder="البريد الإلكتروني" value={email} onChange={(e)=>setEmail(e.target.value)} />}
         {mode !== "guest" && <input className="field" type="password" placeholder="كلمة السر" value={password} onChange={(e) => setPassword(e.target.value)} />}
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <button className="btn w-full">{mode === "register" ? "أنشئ الحساب" : "ادخل الدردشة"}</button>
@@ -72,7 +75,7 @@ function App() {
       </aside>
       <main className="flex min-w-0 flex-1 flex-col rounded-3xl bg-white p-3">
         <header className="flex justify-between border-b-2 border-sky pb-2">
-          <h1 className="text-2xl font-extrabold">العامة</h1>
+          <h1 className="text-2xl font-extrabold">العامة {vip === 8 && <span className="text-sm">VIP8</span>}</h1>
           <button onClick={() => {
             const token = localStorage.getItem("token");
             if (token) socket.emit("logout", token);
