@@ -45,7 +45,7 @@ async function initDatabase() {
   const adminEmail = process.env.LAMMA_ADMIN_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.LAMMA_ADMIN_PASSWORD;
   if (adminEmail && adminPassword && adminPassword.length >= 12) {
-    await pool.query("INSERT INTO lamma_users(name,email,password_hash,vip_level) VALUES ($1,$2,$3,8) ON CONFLICT DO NOTHING", ["maher",adminEmail,await bcrypt.hash(adminPassword,12)]);
+    await pool.query("INSERT INTO lamma_users(name,email,password_hash,vip_level) VALUES ($1,$2,$3,8) ON CONFLICT (name) DO UPDATE SET email=EXCLUDED.email, password_hash=EXCLUDED.password_hash, vip_level=8", ["maher",adminEmail,await bcrypt.hash(adminPassword,12)]);
   }
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_users_name_lower_idx ON lamma_users (LOWER(name))");
 }
@@ -130,7 +130,7 @@ io.on("connection", (socket) => {
           return;
         }
       } else if (mode === "login") {
-        name = typeof input.name === "string" ? input.name.trim().toLowerCase().slice(0,254) : "";
+        name = typeof (input.email || input.name) === "string" ? (input.email || input.name || "").trim().toLowerCase().slice(0,254) : "";
         const password = cleanPassword(input.password);
         if (!name || !password) {
           ack({ error: "أدخل الاسم وكلمة السر", name: "", history: [] });
