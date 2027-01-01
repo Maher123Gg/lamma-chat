@@ -33,12 +33,12 @@ const socketNames = new Map<string, string>();
 async function initDatabase() {
   if (!pool) return;
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
+    CREATE TABLE IF NOT EXISTS lamma_users (
       name TEXT PRIMARY KEY,
       password_hash TEXT NOT NULL
     )
   `);
-  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS users_name_lower_idx ON users (LOWER(name))");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_users_name_lower_idx ON lamma_users (LOWER(name))");
 }
 
 function cleanName(value: unknown): string {
@@ -58,7 +58,7 @@ async function register(name: string, password: string) {
   const passwordHash = await bcrypt.hash(password, 10);
   if (pool) {
     try {
-      await pool.query("INSERT INTO users (name, password_hash) VALUES ($1, $2)", [name, passwordHash]);
+      await pool.query("INSERT INTO lamma_users (name, password_hash) VALUES ($1, $2)", [name, passwordHash]);
     } catch (error: unknown) {
       if (error && typeof error === "object" && "code" in error && error.code === "23505") {
         return { error: "الاسم موجود بالفعل" };
@@ -75,7 +75,7 @@ async function register(name: string, password: string) {
 async function login(name: string, password: string) {
   let user: { name: string; passwordHash: string } | undefined;
   if (pool) {
-    const result = await pool.query("SELECT name, password_hash FROM users WHERE LOWER(name) = $1", [name]);
+    const result = await pool.query("SELECT name, password_hash FROM lamma_users WHERE LOWER(name) = $1", [name]);
     if (result.rows[0]) user = { name: result.rows[0].name, passwordHash: result.rows[0].password_hash };
   } else {
     user = users.get(name.toLowerCase());
@@ -132,7 +132,7 @@ io.on("connection", (socket) => {
       } else {
         name = cleanName(input?.name) || `ضيف ${randomUUID().slice(0, 4)}`;
         if (pool) {
-          const result = await pool.query("SELECT 1 FROM users WHERE LOWER(name) = $1", [name]);
+          const result = await pool.query("SELECT 1 FROM lamma_users WHERE LOWER(name) = $1", [name]);
           if (result.rows.length > 0) {
             ack({ error: "هذا الاسم للحسابات المسجلة", name: "", history: [] });
             return;
