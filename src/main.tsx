@@ -20,6 +20,11 @@ function App() {
   const [text, setText] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [online, setOnline] = useState<string[]>([]);
+  const [panel,setPanel] = useState<"search"|"profile"|null>(null);
+  const [query,setQuery] = useState("");
+  const [results,setResults] = useState<string[]>([]);
+  const [notice,setNotice] = useState("");
+  const [profileEmail,setProfileEmail] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const creds = useRef<object | null>(null);
 
@@ -84,6 +89,15 @@ function App() {
             location.reload();
           }}>خروج</button>
         </header>
+        <nav className="flex flex-wrap gap-2 py-2">
+          <button className="btn" onClick={()=>{setPanel("search");setNotice("");setResults([]);}}>بحث المستخدمين</button>
+          <button className="btn" onClick={()=>{setPanel("profile");setNotice("");setProfileEmail("");socket.timeout(10000).emit("profileSelf",(err:unknown,r:{email?:string;error?:string})=>{setProfileEmail(err?"":r.email||"");setNotice(err?"تعذر الاتصال":r.error||"");});}}>ملفي الشخصي</button>
+        </nav>
+        {panel && <section className="rounded-xl border p-3 space-y-2">
+          <button type="button" onClick={()=>{setPanel(null);setNotice("");}}>إغلاق</button>
+          {panel==="search" ? <><form className="flex gap-2" onSubmit={e=>{e.preventDefault();setResults([]);setNotice("جار البحث");socket.timeout(10000).emit("searchUsers",query,(err:unknown,r:{users?:string[];error?:string})=>{setResults(err?[]:r.users||[]);setNotice(err?"تعذر الاتصال":r.error||(r.users?.length?"":"لا توجد نتائج"));});}}><input className="field" placeholder="اسم المستخدم" value={query} onChange={e=>setQuery(e.target.value)} maxLength={20} required/><button className="btn">بحث</button></form><div className="max-h-32 overflow-y-auto">{results.map(n=><p key={n}>{n}</p>)}</div></> : <><p>اسم المستخدم: {me}</p><p>البريد الإلكتروني: {profileEmail||"غير متاح"}</p></>}
+          {notice && <p role="status">{notice}</p>}
+        </section>}
         {vip === 8 && <section className="rounded-xl border p-2 text-sm"><b>لوحة الإدارة VIP8</b><button type="button" className="btn" onClick={()=>socket.timeout(20000).emit("emailTest",(err:unknown,r:{message:string})=>alert(err?"انتهت مهلة الطلب":r.message))}>إرسال رمز اختبار البريد</button><button type="button" className="btn" onClick={()=>{const code=prompt("أدخل رمز البريد");if(code)socket.timeout(10000).emit("emailTestVerify",code,(err:unknown,r:{message:string})=>alert(err?"انتهت مهلة الطلب":r.message));}}>تأكيد الرمز</button><button className="btn" onClick={()=>{if(confirm("مسح رسائل العامة؟")) socket.emit("admin",{action:"clear"},(r:{ok:boolean})=>{if(!r.ok) alert("تعذر التنفيذ");});}}>مسح الرسائل</button><div className="max-h-32 overflow-y-auto">{online.filter(n=>n!==me).map(n=><div key={n} className="flex flex-wrap gap-2"><span>{n}</span>{[["mute","كتم"],["unmute","إلغاء الكتم"],["kick","طرد"]].map(([action,label])=><button key={action} onClick={()=>socket.emit("admin",{action,name:n},(r:{ok:boolean})=>alert(r.ok?"تم التنفيذ":"تعذر التنفيذ"))}>{label}</button>)}</div>)}</div></section>}
         <div className="flex-1 space-y-2 overflow-y-auto py-3">
           {msgs.map((m) => (
