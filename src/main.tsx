@@ -27,6 +27,8 @@ function App() {
   const [recipient,setRecipient] = useState("");
   const [gift,setGift] = useState("rose");
   const refreshWallet=()=>socket.timeout(10000).emit("wallet",(err:unknown,r:typeof wallet)=>setWallet(err?{error:"تعذر الاتصال"}:r));
+  const [activeGroup,setActiveGroup]=useState<{id:string;name:string}|null>(null);
+  const [groupMessages,setGroupMessages]=useState<(Msg & {groupId:string})[]>([]);
   const [groupQuery,setGroupQuery] = useState("");
   const [groupResults,setGroupResults] = useState<{id:string;name:string}[]>([]);
   const [query,setQuery] = useState("");
@@ -51,6 +53,8 @@ function App() {
     if (socket.connected) onConnect();
     socket.on("message", (m: Msg) => setMsgs((x) => [...x.slice(-99), m]));
     socket.on("online", setOnline);
+    socket.on("groupMessage",(m:Msg & {groupId:string})=>setGroupMessages(x=>[...x.slice(-99),m]));
+    socket.on("disconnect",()=>{setActiveGroup(null);setGroupMessages([]);});
     socket.on("historyCleared",()=>setMsgs([]));
     return () => { socket.off(); };
   }, []);
@@ -59,7 +63,7 @@ function App() {
   const enter = (e: FormEvent) => { e.preventDefault(); join({ mode, name: mode === "login" ? email : name, email, password }); };
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim()) { socket.emit("message", text); setText(""); }
+    if (text.trim()) { socket.emit(activeGroup?"groupMessage":"message", text); setText(""); }
   };
 
   if (!me) return (
@@ -89,7 +93,7 @@ function App() {
       </aside>
       <main className="flex min-w-0 flex-1 flex-col rounded-3xl bg-white p-3">
         <header className="flex justify-between border-b-2 border-sky pb-2">
-          <h1 className="text-2xl font-extrabold">العامة {vip === 8 && <span className="text-sm">VIP8</span>}</h1>
+          <h1 className="text-2xl font-extrabold">{activeGroup?.name||"العامة"} {vip === 8 && <span className="text-sm">VIP8</span>}</h1>
           <button onClick={() => {
             const token = localStorage.getItem("token");
             if (token) socket.emit("logout", token);
@@ -113,12 +117,13 @@ function App() {
           {currency==="diamonds" && <form onSubmit={e=>{e.preventDefault();socket.timeout(10000).emit("convertDiamonds",amount,(err:unknown,r:{error?:string})=>{setNotice(err?"تعذر الاتصال":r.error||"تم التحويل");refreshWallet();});}}><p>كل 10 ألماسات = 3 عملات ذهبية (نسبة تجريبية)</p><input className="field" inputMode="numeric" pattern="[0-9]+" value={amount} onChange={e=>setAmount(e.target.value)} required/><button className="btn">تحويل</button></form>}
           {currency==="coins" && <form onSubmit={e=>{e.preventDefault();socket.timeout(10000).emit("sendGift",{target:recipient,gift},(err:unknown,r:{error?:string})=>{setNotice(err?"تعذر الاتصال":r.error||"تم إرسال الهدية");refreshWallet();});}}><input className="field" placeholder="اسم المستلم" value={recipient} onChange={e=>setRecipient(e.target.value)} required/><select className="field" value={gift} onChange={e=>setGift(e.target.value)}><option value="rose">وردة — 1000</option><option value="car">سيارة — 100000</option><option value="palace">قصر — 1000000</option></select><button className="btn">إرسال هدية</button></form>}
           <h3>سجل العمليات</h3><div className="max-h-32 overflow-y-auto">{wallet.log?.map((l,i)=><p key={i}>{({convert:"تحويل",gift_received:"هدية مستلمة",gift_sent:"هدية مرسلة"} as Record<string,string>)[l.kind]||l.kind}: {l.amount}</p>)}</div>
-        </div> : panel==="groups" || panel==="createGroup" ? <><form className="flex gap-2" onSubmit={e=>{e.preventDefault();const creating=panel==="createGroup";setGroupResults([]);setNotice("جار التنفيذ");socket.timeout(10000).emit(creating?"createGroup":"searchGroups",groupQuery,(err:unknown,r:{group?:{id:string;name:string};groups?:{id:string;name:string}[];error?:string})=>{setGroupResults(err?[]:r.group?[r.group]:r.groups||[]);setNotice(err?"تعذر الاتصال":r.error||(r.group?"تم إنشاء الجروب":r.groups?.length?"":"لا توجد نتائج"));});}}><input className="field" placeholder="اسم الجروب" value={groupQuery} onChange={e=>setGroupQuery(e.target.value)} maxLength={60} required/><button className="btn">{panel==="createGroup"?"إنشاء":"بحث"}</button></form><div className="max-h-32 overflow-y-auto">{groupResults.map(g=><p key={g.id}>{g.name}</p>)}</div></> : panel==="search" ? <><form className="flex gap-2" onSubmit={e=>{e.preventDefault();setResults([]);setNotice("جار البحث");socket.timeout(10000).emit("searchUsers",query,(err:unknown,r:{users?:string[];error?:string})=>{setResults(err?[]:r.users||[]);setNotice(err?"تعذر الاتصال":r.error||(r.users?.length?"":"لا توجد نتائج"));});}}><input className="field" placeholder="اسم المستخدم" value={query} onChange={e=>setQuery(e.target.value)} maxLength={20} required/><button className="btn">بحث</button></form><div className="max-h-32 overflow-y-auto">{results.map(n=><p key={n}>{n}</p>)}</div></> : <><p>اسم المستخدم: {me}</p><p>البريد الإلكتروني: {profileEmail||"غير متاح"}</p></>}
+        </div> : panel==="groups" || panel==="createGroup" ? <><form className="flex gap-2" onSubmit={e=>{e.preventDefault();const creating=panel==="createGroup";setGroupResults([]);setNotice("جار التنفيذ");socket.timeout(10000).emit(creating?"createGroup":"searchGroups",groupQuery,(err:unknown,r:{group?:{id:string;name:string};groups?:{id:string;name:string}[];error?:string})=>{setGroupResults(err?[]:r.group?[r.group]:r.groups||[]);setNotice(err?"تعذر الاتصال":r.error||(r.group?"تم إنشاء الجروب":r.groups?.length?"":"لا توجد نتائج"));});}}><input className="field" placeholder="اسم الجروب" value={groupQuery} onChange={e=>setGroupQuery(e.target.value)} maxLength={60} required/><button className="btn">{panel==="createGroup"?"إنشاء":"بحث"}</button></form><div className="max-h-32 overflow-y-auto">{groupResults.map(g=><button className="btn" key={g.id} onClick={()=>socket.timeout(10000).emit("enterGroup",g.id,(err:unknown,r:{group?:{id:string;name:string};error?:string})=>{if(err||!r.group){setNotice(err?"تعذر الاتصال":r.error||"تعذر الدخول");return;}setActiveGroup(r.group);setGroupMessages([]);setPanel(null);})}>{g.name}</button>)}</div></> : panel==="search" ? <><form className="flex gap-2" onSubmit={e=>{e.preventDefault();setResults([]);setNotice("جار البحث");socket.timeout(10000).emit("searchUsers",query,(err:unknown,r:{users?:string[];error?:string})=>{setResults(err?[]:r.users||[]);setNotice(err?"تعذر الاتصال":r.error||(r.users?.length?"":"لا توجد نتائج"));});}}><input className="field" placeholder="اسم المستخدم" value={query} onChange={e=>setQuery(e.target.value)} maxLength={20} required/><button className="btn">بحث</button></form><div className="max-h-32 overflow-y-auto">{results.map(n=><p key={n}>{n}</p>)}</div></> : <><p>اسم المستخدم: {me}</p><p>البريد الإلكتروني: {profileEmail||"غير متاح"}</p></>}
           {notice && <p role="status">{notice}</p>}
         </section>}
+        {activeGroup && <button className="btn" onClick={()=>{socket.emit("leaveGroup");setActiveGroup(null);setGroupMessages([]);}}>العودة للعامة</button>}
         {vip === 8 && <section className="rounded-xl border p-2 text-sm"><b>لوحة الإدارة VIP8</b><button type="button" className="btn" onClick={()=>socket.timeout(20000).emit("emailTest",(err:unknown,r:{message:string})=>alert(err?"انتهت مهلة الطلب":r.message))}>إرسال رمز اختبار البريد</button><button type="button" className="btn" onClick={()=>{const code=prompt("أدخل رمز البريد");if(code)socket.timeout(10000).emit("emailTestVerify",code,(err:unknown,r:{message:string})=>alert(err?"انتهت مهلة الطلب":r.message));}}>تأكيد الرمز</button><button className="btn" onClick={()=>{if(confirm("مسح رسائل العامة؟")) socket.emit("admin",{action:"clear"},(r:{ok:boolean})=>{if(!r.ok) alert("تعذر التنفيذ");});}}>مسح الرسائل</button><div className="max-h-32 overflow-y-auto">{online.filter(n=>n!==me).map(n=><div key={n} className="flex flex-wrap gap-2"><span>{n}</span>{[["mute","كتم"],["unmute","إلغاء الكتم"],["kick","طرد"]].map(([action,label])=><button key={action} onClick={()=>socket.emit("admin",{action,name:n},(r:{ok:boolean})=>alert(r.ok?"تم التنفيذ":"تعذر التنفيذ"))}>{label}</button>)}</div>)}</div></section>}
         <div className="flex-1 space-y-2 overflow-y-auto py-3">
-          {msgs.map((m) => (
+          {(activeGroup?groupMessages.filter(m=>m.groupId===activeGroup.id):msgs).map((m) => (
             <div key={m.id} className={`pop w-fit max-w-[85%] break-words rounded-2xl border-2 border-ink/10 px-4 py-2 ${colorOf(m.name)} ${m.name === me ? "me-auto" : "ms-auto"}`}>
               <b className="block text-sm">{m.name}</b>{m.text}
             </div>
