@@ -48,6 +48,8 @@ async function initDatabase() {
   `);
   await pool.query("ALTER TABLE lamma_users ADD COLUMN IF NOT EXISTS email TEXT, ADD COLUMN IF NOT EXISTS vip_level INTEGER NOT NULL DEFAULT 0");
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_users_email_idx ON lamma_users (LOWER(email))");
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_wallets (name TEXT PRIMARY KEY REFERENCES lamma_users(name), coins NUMERIC NOT NULL DEFAULT 0 CHECK(coins>=0), diamonds NUMERIC NOT NULL DEFAULT 0 CHECK(diamonds>=0), gems NUMERIC NOT NULL DEFAULT 0 CHECK(gems>=0))");
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_wallet_log (id UUID PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, amount NUMERIC NOT NULL, created_at TIMESTAMPTZ DEFAULT now())");
   const adminEmail = process.env.LAMMA_ADMIN_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.LAMMA_ADMIN_PASSWORD;
   if (adminEmail && adminPassword && adminPassword.length >= 12) {
@@ -105,6 +107,37 @@ async function login(name: string, password: string) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("wallet", async (ack: (r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id);
+    if(!name||!pool){ack({error:"سجل الدخول بحسابك"});return;}
+    try {
+      await pool.query("INSERT INTO lamma_wallets(name) VALUES($1) ON CONFLICT DO NOTHING",[name]);
+      const result=await pool.query("SELECT coins::text,diamonds::text,gems::text FROM lamma_wallets WHERE name=$1",[name]);
+      const log=await pool.query("SELECT kind,amount::text,created_at FROM lamma_wallet_log WHERE name=$1 ORDER BY created_at DESC LIMIT 30",[name]);
+      ack({...result.rows[0],log:log.rows});
+    }catch{ack({error:"تعذر تحميل المحفظة"});}
+  });
+  socket.on("convertDiamonds",async(raw:unknown,ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id);
+    if(!name||!pool||typeof raw!=="string"||!/^\d{1,60}$/.test(raw)||!/[1-9]/.test(raw)||!raw.endsWith("0")){ack({error:"أدخل مضاعفات عشرة ألماسات"});return;}
+    try{
+      const result=await pool.query("WITH changed AS (UPDATE lamma_wallets SET diamonds=diamonds-$2::numeric,coins=coins+$2::numeric*3/10 WHERE name=$1 AND diamonds >= $2::numeric RETURNING name) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $3,name,'convert',$2::numeric FROM changed RETURNING id",[name,raw,randomUUID()]);
+      ack(result.rowCount?{ok:true}:{error:"الرصيد غير كاف"});
+    }catch{ack({error:"تعذر التحويل"});}
+  });
+  socket.on("sendGift",async(input:{target?:string;gift?:string},ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id),target=cleanName(input?.target);
+    const prices:Record<string,string>={rose:"1000",car:"100000",palace:"1000000"};
+    const price=Object.prototype.hasOwnProperty.call(prices,input?.gift||"")?prices[input.gift!]:undefined;
+    if(!name||!pool||!target||target===name||!price){ack({error:"هدية أو مستلم غير صالح"});return;}
+    try{
+      const result=await pool.query("WITH debit AS (UPDATE lamma_wallets SET coins=coins-$3::numeric WHERE name=$1 AND coins >= $3::numeric AND EXISTS(SELECT 1 FROM lamma_users WHERE name=$2) RETURNING name), credit AS (INSERT INTO lamma_wallets(name,diamonds) SELECT $2,$3::numeric FROM debit ON CONFLICT(name) DO UPDATE SET diamonds=lamma_wallets.diamonds+EXCLUDED.diamonds RETURNING name), logged AS (INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $4,name,'gift_received',$3::numeric FROM credit RETURNING id) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $5,name,'gift_sent',$3::numeric FROM debit RETURNING id",[name,target,price,randomUUID(),randomUUID()]);
+      ack(result.rowCount?{ok:true}:{error:"الرصيد غير كاف أو المستلم غير موجود"});
+    }catch{ack({error:"تعذر إرسال الهدية"});}
+  });
   socket.on("createGroup", async (raw: unknown, ack: (r: object)=>void) => {
     if(typeof ack !== "function") return;
     const owner=authenticated.get(socket.id);
