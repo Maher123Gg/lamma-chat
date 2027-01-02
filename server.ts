@@ -18,6 +18,53 @@ const port = Number(process.env.PORT || 3000);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(here, "dist");
 
+const GAME_CYCLE_MS = 22000;
+const GAME_BETTING_MS = 20000;
+let gameRound = {
+  roundId: 0,
+  phase: "betting" as "betting" | "result",
+  bettingEndsAt: 0,
+  resultEndsAt: 0,
+  win: -1,
+};
+const gameBets = new Map<string, { index: number; amount: string }>();
+
+function getGameState() {
+  return {
+    roundId: gameRound.roundId,
+    phase: gameRound.phase,
+    bettingEndsAt: gameRound.bettingEndsAt,
+    resultEndsAt: gameRound.resultEndsAt,
+    win: gameRound.phase === "result" ? gameRound.win : null,
+  };
+}
+
+function syncGame() {
+  const now = Date.now();
+  const roundId = Math.floor(now / GAME_CYCLE_MS);
+  const roundStart = roundId * GAME_CYCLE_MS;
+  const bettingEndsAt = roundStart + GAME_BETTING_MS;
+
+  if (gameRound.roundId !== roundId) {
+    gameRound = {
+      roundId,
+      phase: now < bettingEndsAt ? "betting" : "result",
+      bettingEndsAt,
+      resultEndsAt: roundStart + GAME_CYCLE_MS,
+      win: now < bettingEndsAt ? -1 : randomInt(8),
+    };
+    gameBets.clear();
+    io.emit("gameState", getGameState());
+  } else if (gameRound.phase === "betting" && now >= bettingEndsAt) {
+    gameRound.phase = "result";
+    gameRound.win = randomInt(8);
+    io.emit("gameState", getGameState());
+  }
+}
+
+syncGame();
+setInterval(syncGame, 100);
+
 const pool = process.env.DATABASE_URL
   ? new pg.Pool({
       connectionString: process.env.DATABASE_URL,
@@ -109,6 +156,31 @@ async function login(name: string, password: string) {
 }
 
 io.on("connection", (socket) => {
+  socket.emit("gameState", getGameState());
+  socket.on("placeGameBet", (raw: unknown, ack: (r: object) => void) => {
+    if (typeof ack !== "function") return;
+    if (typeof raw !== "object" || raw === null) {
+      ack({ error: "اختيار غير صالح" });
+      return;
+    }
+    const input = raw as { index?: unknown; amount?: unknown };
+    if (!Number.isInteger(input.index) || Number(input.index) < 0 || Number(input.index) > 7 ||
+        typeof input.amount !== "string" || !/^\d{1,15}$/.test(input.amount) ||
+        !["100000", "500000", "1000000", "5000000", "100000000", "1000000000"].includes(input.amount)) {
+      ack({ error: "اختيار غير صالح" });
+      return;
+    }
+    if (gameRound.phase !== "betting" || Date.now() >= gameRound.bettingEndsAt) {
+      ack({ error: "انتهى وقت المراهنة" });
+      return;
+    }
+    const index = Number(input.index);
+    const previous = gameBets.get(socket.id);
+    const amount = BigInt(input.amount);
+    const previousAmount = previous?.index === index ? BigInt(previous.amount) : 0n;
+    gameBets.set(socket.id, { index, amount: (previousAmount + amount).toString() });
+    ack({ ok: true });
+  });
   socket.on("enterGroup",async(raw:unknown,ack:(r:object)=>void)=>{
     if(typeof ack!=="function")return;
     if(!authenticated.has(socket.id)||!pool||typeof raw!=="string"||!/^[0-9a-f-]{36}$/i.test(raw)){ack({error:"الجروب غير متاح"});return;}

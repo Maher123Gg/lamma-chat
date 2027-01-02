@@ -70,7 +70,9 @@ main.shake{animation:shake .45s}
 </main>
 <div id="fx"></div>
 <div id="result"></div>
+<script src="/socket.io/socket.io.js"></script>
 <script>
+const socket=io();
 const I=p=>`<svg viewBox="0 0 64 64" width="1.3em" height="1.3em" style="vertical-align:middle;filter:drop-shadow(0 3px 2px #0007)" stroke="#4a1d00" stroke-width="2" stroke-linejoin="round">${p}</svg>`;
 const sh='<ellipse cx="23" cy="25" rx="7" ry="4" fill="#fff" opacity=".6" stroke="none" transform="rotate(-35 23 25)"/>';
 const F=[
@@ -123,8 +125,11 @@ const btns=F.map(([e,m],i)=>{
  b.onclick=()=>{
   if(busy)return;
   if(w.coins<bet){$('msg').textContent='رصيدك لا يكفي. خفِّض المبلغ، أو عُد غدًا.';return}
-  w.coins-=bet;save();tone(988,.12);tone(1319,.25,.12,.07);bets[i]=(bets[i]||0)+bet;
-  const s=b.querySelector('small');s.hidden=false;s.textContent=fmt(bets[i]);
+  socket.emit('placeGameBet',{index:i,amount:String(bet)},reply=>{
+   if(reply?.error){$('msg').textContent=reply.error;return}
+   w.coins-=bet;save();tone(988,.12);tone(1319,.25,.12,.07);bets[i]=(bets[i]||0)+bet;
+   const s=b.querySelector('small');s.hidden=false;s.textContent=fmt(bets[i]);
+  });
  };
  $('wheel').append(b);return b;
 });
@@ -133,14 +138,13 @@ const btns=F.map(([e,m],i)=>{
  c.onclick=()=>{bet=v;[...$('chips').children].forEach(x=>x.className=x===c?'on':'')};
  $('chips').append(c);
 });
+let serverGame=null,gameClock=0,bettingRound=-1,resultRound=-1;
 function start(){
- left=20;$('timer').textContent=left;$('msg').textContent='ضع اختيارك الآن';
- const t=setInterval(()=>{$('timer').textContent=--left||'';if(left&&left<4)tone(700,.12,.2);if(!left){clearInterval(t);spin()}},1000);
+ $('msg').textContent='ضع اختيارك الآن';
 }
-function pick(){let r=Math.random()*F.reduce((s,f)=>s+1/f[1],0);return F.findIndex(f=>(r-=1/f[1])<=0)}
-function spin(){
+function spin(win){
  busy=true;$('msg').textContent='تدور العجلة الآن…';
- const win=pick(),steps=32+win;let n=0;
+ const steps=32+win;let n=0;
  (function hop(){
   btns.forEach((b,i)=>b.classList.toggle('hot',i===n%8));
   if(n<steps){tone(420+(n%8)*45,.07,.12);n++;setTimeout(hop,50+(n/steps)**3*280);return}
@@ -157,11 +161,37 @@ function spin(){
    bets={};busy=false;
    btns.forEach(b=>{b.classList.remove('win');b.querySelector('small').hidden=true});
    $('wheel').classList.remove('glow');
-   start();
   },1800);
  })();
 }
-save();start();
+function applyGameState(state){
+ serverGame=state;
+ if(!serverGame)return;
+ if(gameClock)clearInterval(gameClock);
+ if(serverGame.phase==='betting'){
+  if(bettingRound!==serverGame.roundId){
+   bettingRound=serverGame.roundId;
+   bets={};busy=false;
+   btns.forEach(b=>{b.classList.remove('win','hot');b.querySelector('small').hidden=true});
+   $('wheel').classList.remove('glow');
+  }
+  start();
+  const tick=()=>{
+   left=Math.max(0,Math.ceil((serverGame.bettingEndsAt-Date.now())/1000));
+   $('timer').textContent=left||'';
+   if(left>0&&left<4)tone(700,.12,.2);
+  };
+  tick();gameClock=setInterval(tick,200);
+ }else if(serverGame.win>=0&&resultRound!==serverGame.roundId){
+  resultRound=serverGame.roundId;
+  spin(serverGame.win);
+ }
+}
+socket.on('gameState',applyGameState);
+socket.on('connect',()=>socket.emit('getGameState'));
+socket.on('disconnect',()=>{$('timer').textContent='';$('msg').textContent='انقطع الاتصال بالسيرفر'});
+save();
+applyGameState({roundId:0,phase:'betting',bettingEndsAt:Date.now()+20000,resultEndsAt:Date.now()+22000,win:null});
 const mel=[523,0,659,784,880,0,784,659,587,0,659,784,659,587,523,0],bass=[131,165,147,196];
 let song,step=0;
 $('music').onclick=()=>{
