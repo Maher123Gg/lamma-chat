@@ -107,6 +107,25 @@ async function login(name: string, password: string) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("enterGroup",async(raw:unknown,ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    if(!authenticated.has(socket.id)||!pool||typeof raw!=="string"||!/^[0-9a-f-]{36}$/i.test(raw)){ack({error:"الجروب غير متاح"});return;}
+    try{
+      const result=await pool.query("SELECT id,name FROM lamma_groups WHERE id=$1",[raw]);
+      if(!result.rows[0]){ack({error:"الجروب غير موجود"});return;}
+      for(const room of socket.rooms)if(room.startsWith("group:"))await socket.leave(room);
+      await socket.join("group:"+raw);
+      ack({group:result.rows[0]});
+    }catch{ack({error:"تعذر الدخول"});}
+  });
+  socket.on("leaveGroup",async()=>{for(const room of socket.rooms)if(room.startsWith("group:"))await socket.leave(room);});
+  socket.on("groupMessage",(raw:unknown)=>{
+    const name=authenticated.get(socket.id);
+    const room=[...socket.rooms].find(r=>r.startsWith("group:"));
+    const text=typeof raw==="string"?raw.trim().slice(0,500):"";
+    if(!name||!room||!text||muted.has(name))return;
+    io.to(room).emit("groupMessage",{groupId:room.slice(6),id:randomUUID(),name,text,at:Date.now()});
+  });
   socket.on("wallet", async (ack: (r:object)=>void)=>{
     if(typeof ack!=="function")return;
     const name=authenticated.get(socket.id);
