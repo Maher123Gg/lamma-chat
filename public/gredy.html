@@ -129,7 +129,7 @@ main.shake{animation:shake .45s}
   <button id="auto" aria-pressed="false">اتوماتيكي</button>
   <div id="earnbox" title="أرباح اليوم (تتجدد يوميًا)">🪙 <span>مرابح اليوم</span> <b id="earnVal">0</b></div>
 </div>
-<div class="lbl">آخر النتائج</div>
+<div class="lbl">نتائج آخر 12 ساعة · <b id="histcount">0</b> جولة</div>
 <div id="hist"></div>
 <p>تُمنح 20 مليونًا كل يوم مجانًا، مع هدية مليار مرة واحدة. لا تُشترى ولا تُسحب.</p>
 </main>
@@ -165,6 +165,7 @@ const $=i=>document.getElementById(i);
 const fmt=n=>{const s=n<0?'-':'';n=Math.abs(n);return s+(n>=1e9?+(n/1e9).toFixed(2)+'B':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'K':n)};
 const DAILY=2e7,today=new Date().toDateString();
 let w={coins:0,day:''},bet=1e5,bets={},left=0,busy=false,hist=[],fxT,outT;
+const HISTORY_KEY='lamma-game-history',HISTORY_WINDOW=12*60*60*1000;
 let roundBet=0,roundWon=0,roundNo=1,autoOn=false;
 try{w=JSON.parse(localStorage.getItem('lamma-wallet'))||w}catch(e){}
 if(w.day!==today){w.coins+=DAILY;w.day=today}
@@ -174,6 +175,38 @@ if(!w.plus1b){w.coins+=1e9;w.plus1b=true}
 if(!w.stats||w.stats.day!==today)w.stats={day:today,won:0};
 const st=w.stats;
 function updateEarn(){$('earnVal').textContent=fmt(st.won)}
+function loadHistory(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(HISTORY_KEY))||[];
+  if(!Array.isArray(saved))return [];
+  const cutoff=Date.now()-HISTORY_WINDOW;
+  return saved.filter(item=>item&&Number.isFinite(item.at)&&item.at>=cutoff&&item.at<=Date.now()&&Number.isInteger(item.round)&&item.round>0&&Number.isInteger(item.win)&&item.win>=0&&item.win<F.length&&Number.isFinite(item.bet)&&item.bet>=0&&Number.isFinite(item.won)&&item.won>=0).sort((a,b)=>a.at-b.at);
+ }catch(e){return []}
+}
+function saveHistory(){
+ try{localStorage.setItem(HISTORY_KEY,JSON.stringify(hist))}catch(e){}
+}
+function renderHistory(){
+ const display=hist.slice(-8).reverse().map(item=>{
+  const entry=document.createElement('span');
+  entry.innerHTML=F[item.win][0];
+  entry.title=`الجولة ${item.round} — ${new Date(item.at).toLocaleString()} — الرهان ${fmt(item.bet)} — الربح ${fmt(item.won)}`;
+  entry.setAttribute('aria-label',entry.title);
+  return entry;
+ });
+ $('hist').replaceChildren(...display);
+ $('histcount').textContent=hist.length.toLocaleString('ar');
+}
+hist=loadHistory();
+roundNo=hist.reduce((highest,item)=>Math.max(highest,item.round),0)+1;
+renderHistory();
+saveHistory();
+function recordRound(win,won){
+ hist.push({at:Date.now(),round:roundNo,win,bet:roundBet,won});
+ hist=hist.filter(item=>item.at>=Date.now()-HISTORY_WINDOW);
+ saveHistory();
+ renderHistory();
+}
 function burst(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<n;i++){const c=document.createElement('i');c.textContent=i%3?'✦':'🪙';c.style.cssText='position:fixed;left:50%;top:42%;color:#ffe45e;font-style:normal;pointer-events:none;z-index:22;text-shadow:0 0 10px #ffb300;font-size:'+(16+Math.random()*22)+'px';document.body.append(c);const a=Math.random()*6.3,r=90+Math.random()*240;c.animate([{transform:'none'},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) rotate(540deg)`,opacity:1,offset:.7},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r+170}px)`,opacity:0}],{duration:1000+Math.random()*700,easing:'ease-out'}).onfinish=()=>c.remove()}}
 function save(){$('wallet').textContent=w.coins.toLocaleString('en');try{localStorage.setItem('lamma-wallet',JSON.stringify(w))}catch(e){}}
 function showFx(win,got){
@@ -281,7 +314,7 @@ function spin(){
    showFx(win,got);
    if(got)[523,659,784,1047,1319].forEach((f,k)=>tone(f,.4,.15,k*.11));else{tone(220,.3);tone(165,.5,.15,.18)}
    $('msg').innerHTML=F[win][0]+(got?` مبارك! ربحتَ ${fmt(got)}`:Object.keys(bets).length?' لم يحالفك الحظ هذه المرة':' نتيجة الجولة');
-   hist=[F[win][0],...hist].slice(0,8);$('hist').innerHTML=hist.join(' ');
+   recordRound(win,got);
    setTimeout(()=>{
     bets={};roundBet=0;roundWon=0;busy=false;
     btns.forEach(b=>{b.classList.remove('win','sel');b.querySelector('small').hidden=true});
