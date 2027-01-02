@@ -38,6 +38,8 @@ const digest = (code:string) => createHash("sha256").update(code).digest("hex");
 
 async function initDatabase() {
   if (!pool) return;
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_groups (id UUID PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_groups_name_idx ON lamma_groups(lower(name))");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS lamma_users (
       name TEXT PRIMARY KEY,
@@ -46,6 +48,10 @@ async function initDatabase() {
   `);
   await pool.query("ALTER TABLE lamma_users ADD COLUMN IF NOT EXISTS email TEXT, ADD COLUMN IF NOT EXISTS vip_level INTEGER NOT NULL DEFAULT 0");
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_users_email_idx ON lamma_users (LOWER(email))");
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_wallets (name TEXT PRIMARY KEY REFERENCES lamma_users(name), coins NUMERIC NOT NULL DEFAULT 0 CHECK(coins>=0), diamonds NUMERIC NOT NULL DEFAULT 0 CHECK(diamonds>=0), gems NUMERIC NOT NULL DEFAULT 0 CHECK(gems>=0))");
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_wallet_log (id UUID PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, amount NUMERIC NOT NULL, created_at TIMESTAMPTZ DEFAULT now())");
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_daily_rewards(name TEXT REFERENCES lamma_users(name), day DATE NOT NULL, PRIMARY KEY(name,day))");
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_game_rewards(name TEXT REFERENCES lamma_users(name), day DATE, PRIMARY KEY(name,day))");
   const adminEmail = process.env.LAMMA_ADMIN_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.LAMMA_ADMIN_PASSWORD;
   if (adminEmail && adminPassword && adminPassword.length >= 12) {
@@ -103,6 +109,115 @@ async function login(name: string, password: string) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("enterGroup",async(raw:unknown,ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    if(!authenticated.has(socket.id)||!pool||typeof raw!=="string"||!/^[0-9a-f-]{36}$/i.test(raw)){ack({error:"الجروب غير متاح"});return;}
+    try{
+      const result=await pool.query("SELECT id,name FROM lamma_groups WHERE id=$1",[raw]);
+      if(!result.rows[0]){ack({error:"الجروب غير موجود"});return;}
+      for(const room of socket.rooms)if(room.startsWith("group:"))await socket.leave(room);
+      await socket.join("group:"+raw);
+      ack({group:result.rows[0]});
+    }catch{ack({error:"تعذر الدخول"});}
+  });
+  socket.on("leaveGroup",async()=>{for(const room of socket.rooms)if(room.startsWith("group:"))await socket.leave(room);});
+  socket.on("groupMessage",(raw:unknown)=>{
+    const name=authenticated.get(socket.id);
+    const room=[...socket.rooms].find(r=>r.startsWith("group:"));
+    const text=typeof raw==="string"?raw.trim().slice(0,500):"";
+    if(!name||!room||!text||muted.has(name))return;
+    io.to(room).emit("groupMessage",{groupId:room.slice(6),id:randomUUID(),name,text,at:Date.now()});
+  });
+  socket.on("dailyReward",async(ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id);
+    if(!name||!pool){ack({error:"سجل الدخول بحسابك"});return;}
+    try{
+      const result=await pool.query("WITH claim AS (INSERT INTO lamma_daily_rewards(name,day) VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING RETURNING name), credit AS (INSERT INTO lamma_wallets(name,coins) SELECT name,1000 FROM claim ON CONFLICT(name) DO UPDATE SET coins=lamma_wallets.coins+1000 RETURNING name) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $2,name,'daily_reward',1000 FROM credit RETURNING id",[name,randomUUID()]);
+      ack(result.rowCount?{ok:true}:{error:"استلمت مكافأة اليوم بالفعل"});
+    }catch{ack({error:"تعذر استلام المكافأة"});}
+  });
+  socket.on("quizReward",async(raw:unknown,ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id);
+    if(!name||!pool){ack({error:"سجل الدخول بحسابك"});return;}
+    if(raw!=="8"){ack({error:"إجابة غير صحيحة"});return;}
+    try{
+      const result=await pool.query("WITH claim AS (INSERT INTO lamma_game_rewards(name,day) VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING RETURNING name), credit AS (INSERT INTO lamma_wallets(name,coins) SELECT name,500 FROM claim ON CONFLICT(name) DO UPDATE SET coins=lamma_wallets.coins+500 RETURNING name) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $2,name,'quiz_reward',500 FROM credit RETURNING id",[name,randomUUID()]);
+      ack(result.rowCount?{ok:true}:{error:"استلمت مكافأة التحدي اليوم"});
+    }catch{ack({error:"تعذر استلام المكافأة"});}
+  });
+  socket.on("wallet", async (ack: (r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id);
+    if(!name||!pool){ack({error:"سجل الدخول بحسابك"});return;}
+    try {
+      await pool.query("INSERT INTO lamma_wallets(name) VALUES($1) ON CONFLICT DO NOTHING",[name]);
+      const result=await pool.query("SELECT coins::text,diamonds::text,gems::text FROM lamma_wallets WHERE name=$1",[name]);
+      const log=await pool.query("SELECT kind,amount::text,created_at FROM lamma_wallet_log WHERE name=$1 ORDER BY created_at DESC LIMIT 30",[name]);
+      ack({...result.rows[0],log:log.rows});
+    }catch{ack({error:"تعذر تحميل المحفظة"});}
+  });
+  socket.on("convertDiamonds",async(raw:unknown,ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id);
+    if(!name||!pool||typeof raw!=="string"||!/^\d{1,60}$/.test(raw)||!/[1-9]/.test(raw)||!raw.endsWith("0")){ack({error:"أدخل مضاعفات عشرة ألماسات"});return;}
+    try{
+      const result=await pool.query("WITH changed AS (UPDATE lamma_wallets SET diamonds=diamonds-$2::numeric,coins=coins+$2::numeric*3/10 WHERE name=$1 AND diamonds >= $2::numeric RETURNING name) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $3,name,'convert',$2::numeric FROM changed RETURNING id",[name,raw,randomUUID()]);
+      ack(result.rowCount?{ok:true}:{error:"الرصيد غير كاف"});
+    }catch{ack({error:"تعذر التحويل"});}
+  });
+  socket.on("sendGift",async(input:{target?:string;gift?:string},ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id),target=cleanName(input?.target);
+    const prices:Record<string,string>={rose:"1000",car:"100000",palace:"1000000"};
+    const price=Object.prototype.hasOwnProperty.call(prices,input?.gift||"")?prices[input.gift!]:undefined;
+    if(!name||!pool||!target||target===name||!price){ack({error:"هدية أو مستلم غير صالح"});return;}
+    try{
+      const result=await pool.query("WITH debit AS (UPDATE lamma_wallets SET coins=coins-$3::numeric WHERE name=$1 AND coins >= $3::numeric AND EXISTS(SELECT 1 FROM lamma_users WHERE name=$2) RETURNING name), credit AS (INSERT INTO lamma_wallets(name,diamonds) SELECT $2,$3::numeric FROM debit ON CONFLICT(name) DO UPDATE SET diamonds=lamma_wallets.diamonds+EXCLUDED.diamonds RETURNING name), logged AS (INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $4,name,'gift_received',$3::numeric FROM credit RETURNING id) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $5,name,'gift_sent',$3::numeric FROM debit RETURNING id",[name,target,price,randomUUID(),randomUUID()]);
+      ack(result.rowCount?{ok:true}:{error:"الرصيد غير كاف أو المستلم غير موجود"});
+    }catch{ack({error:"تعذر إرسال الهدية"});}
+  });
+  socket.on("createGroup", async (raw: unknown, ack: (r: object)=>void) => {
+    if(typeof ack !== "function") return;
+    const owner=authenticated.get(socket.id);
+    if(!owner || !pool){ack({error:"سجل الدخول بحسابك"});return;}
+    const name=typeof raw==="string"?raw.trim().slice(0,60):"";
+    if(name.length<2){ack({error:"أدخل اسم جروب صالح"});return;}
+    try {
+      const result=await pool.query("INSERT INTO lamma_groups(id,name,owner) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id,name",[randomUUID(),name,owner]);
+      ack(result.rows[0]?{group:result.rows[0]}:{error:"اسم الجروب مستخدم"});
+    } catch {ack({error:"تعذر إنشاء الجروب"});}
+  });
+  socket.on("searchGroups", async (raw: unknown, ack: (r: object)=>void) => {
+    if(typeof ack !== "function") return;
+    if(!authenticated.has(socket.id)||!pool){ack({error:"سجل الدخول بحسابك"});return;}
+    const query=typeof raw==="string"?raw.trim().toLowerCase().slice(0,60):"";
+    if(!query){ack({groups:[]});return;}
+    try {
+      const result=await pool.query("SELECT id,name FROM lamma_groups WHERE strpos(lower(name),$1)>0 ORDER BY name LIMIT 30",[query]);
+      ack({groups:result.rows});
+    } catch {ack({error:"تعذر البحث عن الجروبات"});}
+  });
+  socket.on("profileSelf", async (ack: (r: object) => void) => {
+    if (typeof ack !== "function") return;
+    const name = authenticated.get(socket.id);
+    if (!name || !pool) { ack({error:"سجل الدخول بحسابك"}); return; }
+    try {
+      const result = await pool.query("SELECT name,email,vip_level FROM lamma_users WHERE name=$1",[name]);
+      ack(result.rows[0] || {error:"الحساب غير موجود"});
+    } catch { ack({error:"تعذر تحميل الملف الشخصي"}); }
+  });
+  socket.on("searchUsers", async (raw: unknown, ack: (r: object) => void) => {
+    if (typeof ack !== "function") return;
+    if (!authenticated.has(socket.id) || !pool) { ack({error:"سجل الدخول بحسابك"}); return; }
+    const query = cleanName(raw);
+    if (!query) { ack({users:[]}); return; }
+    try {
+      const result = await pool.query("SELECT name FROM lamma_users WHERE strpos(lower(name),$1)>0 ORDER BY name LIMIT 30",[query]);
+      ack({users:result.rows.map(row=>row.name)});
+    } catch { ack({error:"تعذر البحث"}); }
+  });
   socket.on("emailTest", async (ack: (r:{ok:boolean;message:string})=>void) => {
     if(typeof ack !== "function") return;
     if(!authenticated.has(socket.id) || authenticated.get(socket.id)!=="maher" || !pool || !process.env.RESEND_API_KEY || !process.env.LAMMA_ADMIN_EMAIL) {ack({ok:false,message:"يلزم دخول المدير وإعداد البريد"});return;}
@@ -120,12 +235,13 @@ io.on("connection", (socket) => {
     if(typeof ack!=="function")return;
     if(authenticated.get(socket.id)!=="maher" || !challenge || challenge.expires<Date.now() || challenge.attempts<=0){ack({ok:false,message:"الرمز غير متاح أو منتهي"});return;}
     challenge.attempts--;
-    if(typeof code!=="string" || !/^\\d{6}$/.test(code) || digest(code)!==challenge.hash){ack({ok:false,message:"رمز غير صحيح"});return;}
+    if(typeof code!=="string" || !/^\d{6}$/.test(code) || digest(code)!==challenge.hash){ack({ok:false,message:"رمز غير صحيح"});return;}
     challenge=undefined;ack({ok:true,message:"نجح اختبار تأكيد البريد"});
   });
   socket.on("logout", (raw: unknown) => {
     const token = typeof raw === "string" ? raw : "";
-    if (token) tokens.delete(token);
+    if (token && tokens.get(token) === authenticated.get(socket.id)) tokens.delete(token);
+    for (const room of socket.rooms) if (room.startsWith("group:")) void socket.leave(room);
     authenticated.delete(socket.id); socketNames.delete(socket.id); publishOnline();
   });
 
@@ -186,6 +302,7 @@ io.on("connection", (socket) => {
         tokens.set(token, name);
       }
 
+      for (const room of socket.rooms) if (room.startsWith("group:")) await socket.leave(room);
       socketNames.set(socket.id, name);
       authenticated.delete(socket.id);
       if (mode === "login" || mode === "register" || mode === "token") authenticated.set(socket.id,name);
@@ -200,7 +317,7 @@ io.on("connection", (socket) => {
   socket.on("admin", async (input: {action?:string;name?:string}, ack?: (r: {ok:boolean})=>void) => {
     try {
       const actor=authenticated.get(socket.id);
-      if (!actor || !pool || !(await pool.query("SELECT 1 FROM lamma_users WHERE name=$1 AND vip_level=8",[actor])).rowCount) { ack?.({ok:false}); return; }
+      if (actor !== "maher" || !pool) { ack?.({ok:false}); return; }
       const target=cleanName(input?.name);
       if(input?.action==="clear"){history.length=0;io.emit("historyCleared");}
       else if(target && target!==actor && input?.action==="mute"){muted.add(target);}
