@@ -112,7 +112,24 @@ function App() {
         </nav>
         {panel && <section className="rounded-xl border p-3 space-y-2">
           <button type="button" onClick={()=>{setPanel(null);setNotice("");}}>إغلاق</button>
-          {panel==="games" ? <form className="space-y-2" onSubmit={e=>{e.preventDefault();socket.timeout(10000).emit("quizReward",answer,(err:unknown,r:{error?:string})=>setNotice(err?"تعذر الاتصال":r.error||"ربحت 500 عملة ذهبية"));}}><h2>تحدي الحساب المجاني</h2><p>كم يساوي 5 + 3؟</p><input className="field" inputMode="numeric" value={answer} onChange={e=>setAnswer(e.target.value)} required/><button className="btn">تحقق من الإجابة</button></form> : panel==="wallet" ? <div className="space-y-3">
+          {panel==="games" ? <div className="space-y-3">
+            <h2>قائمة الألعاب</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <article className="rounded-2xl border-2 border-sun bg-white p-4">
+                <div className="mb-2 text-4xl">🎡</div>
+                <h3 className="text-xl font-bold">غريدي لمة</h3>
+                <p>جولة عشوائية مع أصناف الطعام ومكافآت مجانية.</p>
+                <a className="btn mt-3 inline-block" href="/gredy.html" target="_blank" rel="noreferrer">العب الآن</a>
+              </article>
+              <form className="rounded-2xl border-2 border-sky bg-white p-4 space-y-2" onSubmit={e=>{e.preventDefault();socket.timeout(10000).emit("quizReward",answer,(err:unknown,r:{error?:string})=>setNotice(err?"تعذر الاتصال":r.error||"ربحت 500 عملة ذهبية"));}}>
+                <div className="text-4xl">🧮</div>
+                <h3 className="text-xl font-bold">تحدي الحساب المجاني</h3>
+                <p>كم يساوي 5 + 3؟</p>
+                <input className="field" inputMode="numeric" value={answer} onChange={e=>setAnswer(e.target.value)} required/>
+                <button className="btn">تحقق من الإجابة</button>
+              </form>
+            </div>
+          </div> : panel==="wallet" ? <div className="space-y-3">
           <div className="flex flex-wrap gap-2">{([["coins","🪙 ذهب"],["diamonds","💎 ألماس"],["gems","جواهر"]] as const).map(([k,label])=><button key={k} className={currency===k?"btn":"field"} onClick={()=>setCurrency(k)}>{label}</button>)}</div>
           <div className="rounded-2xl bg-grape p-4 text-white"><p>الرصيد</p><strong className="break-all text-2xl">{wallet[currency]??"—"}</strong></div>
           {wallet.error && <p>{wallet.error}</p>}

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>غريدي لمة</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; min-height: 100dvh; overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #7048e8, #24104e 72%);
+      color: #fff; font-family: system-ui, "Baloo Bhaijaan 2", sans-serif;
+      text-align: center;
+    }
+    main {
+      max-width: 600px; height: 100dvh; margin: auto; padding: 10px;
+      display: grid; grid-template-rows: auto auto minmax(180px, 1fr) auto auto auto;
+      gap: 8px; align-items: center;
+    }
+    h1 { margin: 0; color: #ffd43b; text-shadow: 0 3px #7a3d00; }
+    .topbar { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    .box {
+      border: 2px solid #ffd43b; border-radius: 999px; background: #0006;
+      padding: 6px 12px; font-weight: 700;
+    }
+    #wheel {
+      position: relative; width: min(100%, 46vh); aspect-ratio: 1;
+      margin: auto; border-radius: 50%;
+      border: 14px solid #ffd43b;
+      background: repeating-conic-gradient(#7048e8 0 45deg, #4f238f 45deg 90deg);
+      box-shadow: 0 0 35px #ffd43b, inset 0 0 30px #ff9d00;
+    }
+    #wheel.hot { box-shadow: 0 0 60px #fff36a, inset 0 0 40px #ff9d00; }
+    #items { position: absolute; inset: 0; }
+    .item {
+      position: absolute; width: 22%; aspect-ratio: 1;
+      transform: translate(-50%, -50%); border: 4px solid #ffd43b;
+      border-radius: 50%; background: #fff4ca; color: #5a2300;
+      font: 800 16px system-ui; cursor: pointer;
+      box-shadow: 0 6px 0 #a85a00, 0 10px 14px #0009;
+    }
+    .item span { display: block; font-size: 26px; }
+    .item.selected { scale: 1.2; background: #fff36a; box-shadow: 0 0 25px #fff36a; }
+    #center {
+      position: absolute; left: 32%; top: 32%; width: 36%; height: 36%;
+      border-radius: 50%; border: 5px solid #ffd43b; background: #2a1266;
+      display: grid; place-content: center; pointer-events: none; font-weight: 800;
+    }
+    #timer { font-size: 28px; display: block; }
+    #msg { min-height: 48px; display: grid; place-items: center; color: #ffe27a; font-weight: 700; }
+    #bets { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    #bets button {
+      border: 3px solid #fff; border-radius: 999px; min-width: 58px; height: 48px;
+      background: #1677c9; color: #fff; font-weight: 800;
+    }
+    #bets button.on { background: #e38b12; transform: scale(1.08); }
+    #history { min-height: 30px; font-size: 24px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>غريدي لمة</h1>
+    <div class="topbar">
+      <button class="box" id="fullscreen">⛶ ملء الشاشة</button>
+      <div class="box">🪙 <span id="wallet">0</span></div>
+    </div>
+    <div id="wheel">
+      <div id="items"></div>
+      <div id="center"><span>اختر صنفًا</span><b id="timer"></b></div>
+    </div>
+    <div id="msg" aria-live="polite">حدّد المبلغ، ثم اختر الصنف</div>
+    <div id="bets"></div>
+    <div id="history"></div>
+  </main>
+  <script>
+    const foods = [
+      ["🍔", 10], ["🧀", 15], ["🐟", 25], ["🦀", 45],
+      ["🥦", 5], ["🍇", 5], ["🥕", 5], ["🍅", 5]
+    ];
+    const key = "lamma-gredy-wallet";
+    let wallet = 20_000_000;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (saved && Number.isFinite(saved)) wallet = saved;
+    } catch {}
+    let bet = 100_000;
+    let bets = Array(8).fill(0);
+    let running = false;
+    let timerValue = 20;
+    const $ = id => document.getElementById(id);
+    const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(1) + "B" :
+      n >= 1e6 ? (n / 1e6).toFixed(1) + "M" :
+      n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : n;
+    function save() {
+      $("wallet").textContent = fmt(wallet);
+      localStorage.setItem(key, String(wallet));
+    }
+    save();
+
+    const items = $("items");
+    const itemButtons = foods.map(([icon, multiplier], i) => {
+      const button = document.createElement("button");
+      const angle = (i + 0.5) * Math.PI / 4;
+      button.className = "item";
+      button.style.left = 50 + 38 * Math.sin(angle) + "%";
+      button.style.top = 50 - 38 * Math.cos(angle) + "%";
+      button.innerHTML = `<span>${icon}</span>×${multiplier}`;
+      button.onclick = () => {
+        if (running) return;
+        if (wallet < bet) {
+          $("msg").textContent = "الرصيد لا يكفي لهذا المبلغ";
+          return;
+        }
+        wallet -= bet;
+        bets[i] += bet;
+        save();
+        $("msg").textContent = `تم اختيار ${icon} بمبلغ ${fmt(bets[i])}`;
+      };
+      items.append(button);
+      return button;
+    });
+
+    [100_000, 500_000, 1_000_000, 5_000_000, 100_000_000, 1_000_000_000].forEach((value, i) => {
+      const button = document.createElement("button");
+      button.textContent = fmt(value);
+      if (i === 0) button.className = "on";
+      button.onclick = () => {
+        bet = value;
+        [...$("bets").children].forEach(x => x.className = x === button ? "on" : "");
+      };
+      $("bets").append(button);
+    });
+
+    function startRound() {
+      timerValue = 20;
+      $("timer").textContent = timerValue;
+      $("msg").textContent = "ضع اختيارك الآن";
+      const interval = setInterval(() => {
+        timerValue--;
+        $("timer").textContent = timerValue || "";
+        if (!timerValue) {
+          clearInterval(interval);
+          spin();
+        }
+      }, 1000);
+    }
+
+    function spin() {
+      running = true;
+      $("msg").textContent = "تدور العجلة الآن…";
+      const win = Math.floor(Math.random() * 8);
+      const steps = 32 + win;
+      let step = 0;
+      function hop() {
+        itemButtons.forEach((button, i) => button.classList.toggle("selected", i === step % 8));
+        $("wheel").classList.toggle("hot", step % 2 === 0);
+        if (step < steps) {
+          step++;
+          setTimeout(hop, 50 + (step / steps) ** 3 * 280);
+          return;
+        }
+        itemButtons.forEach(button => button.classList.remove("selected"));
+        itemButtons[win].classList.add("selected");
+        const amount = bets[win] * foods[win][1];
+        wallet += amount;
+        save();
+        $("msg").textContent = amount
+          ? `${foods[win][0]} مبارك! ربحت ${fmt(amount)} 🪙`
+          : `${foods[win][0]} لم يحالفك الحظ هذه المرة`;
+        $("history").textContent = `${foods[win][0]} ${$("history").textContent}`.slice(0, 32);
+        setTimeout(() => {
+          bets = Array(8).fill(0);
+          running = false;
+          itemButtons.forEach(button => button.classList.remove("selected"));
+          $("wheel").classList.remove("hot");
+          startRound();
+        }, 1800);
+      }
+      hop();
+    }
+
+    $("fullscreen").onclick = () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.();
+    };
+    startRound();
+  </script>
+</body>
+</html>
