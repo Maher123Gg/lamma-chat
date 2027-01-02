@@ -51,6 +51,7 @@ async function initDatabase() {
   await pool.query("CREATE TABLE IF NOT EXISTS lamma_wallets (name TEXT PRIMARY KEY REFERENCES lamma_users(name), coins NUMERIC NOT NULL DEFAULT 0 CHECK(coins>=0), diamonds NUMERIC NOT NULL DEFAULT 0 CHECK(diamonds>=0), gems NUMERIC NOT NULL DEFAULT 0 CHECK(gems>=0))");
   await pool.query("CREATE TABLE IF NOT EXISTS lamma_wallet_log (id UUID PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, amount NUMERIC NOT NULL, created_at TIMESTAMPTZ DEFAULT now())");
   await pool.query("CREATE TABLE IF NOT EXISTS lamma_daily_rewards(name TEXT REFERENCES lamma_users(name), day DATE NOT NULL, PRIMARY KEY(name,day))");
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_game_rewards(name TEXT REFERENCES lamma_users(name), day DATE, PRIMARY KEY(name,day))");
   const adminEmail = process.env.LAMMA_ADMIN_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.LAMMA_ADMIN_PASSWORD;
   if (adminEmail && adminPassword && adminPassword.length >= 12) {
@@ -134,6 +135,16 @@ io.on("connection", (socket) => {
     try{
       const result=await pool.query("WITH claim AS (INSERT INTO lamma_daily_rewards(name,day) VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING RETURNING name), credit AS (INSERT INTO lamma_wallets(name,coins) SELECT name,1000 FROM claim ON CONFLICT(name) DO UPDATE SET coins=lamma_wallets.coins+1000 RETURNING name) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $2,name,'daily_reward',1000 FROM credit RETURNING id",[name,randomUUID()]);
       ack(result.rowCount?{ok:true}:{error:"استلمت مكافأة اليوم بالفعل"});
+    }catch{ack({error:"تعذر استلام المكافأة"});}
+  });
+  socket.on("quizReward",async(raw:unknown,ack:(r:object)=>void)=>{
+    if(typeof ack!=="function")return;
+    const name=authenticated.get(socket.id);
+    if(!name||!pool){ack({error:"سجل الدخول بحسابك"});return;}
+    if(raw!=="8"){ack({error:"إجابة غير صحيحة"});return;}
+    try{
+      const result=await pool.query("WITH claim AS (INSERT INTO lamma_game_rewards(name,day) VALUES($1,(now() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING RETURNING name), credit AS (INSERT INTO lamma_wallets(name,coins) SELECT name,500 FROM claim ON CONFLICT(name) DO UPDATE SET coins=lamma_wallets.coins+500 RETURNING name) INSERT INTO lamma_wallet_log(id,name,kind,amount) SELECT $2,name,'quiz_reward',500 FROM credit RETURNING id",[name,randomUUID()]);
+      ack(result.rowCount?{ok:true}:{error:"استلمت مكافأة التحدي اليوم"});
     }catch{ack({error:"تعذر استلام المكافأة"});}
   });
   socket.on("wallet", async (ack: (r:object)=>void)=>{
