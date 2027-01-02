@@ -235,12 +235,13 @@ io.on("connection", (socket) => {
     if(typeof ack!=="function")return;
     if(authenticated.get(socket.id)!=="maher" || !challenge || challenge.expires<Date.now() || challenge.attempts<=0){ack({ok:false,message:"الرمز غير متاح أو منتهي"});return;}
     challenge.attempts--;
-    if(typeof code!=="string" || !/^\\d{6}$/.test(code) || digest(code)!==challenge.hash){ack({ok:false,message:"رمز غير صحيح"});return;}
+    if(typeof code!=="string" || !/^\d{6}$/.test(code) || digest(code)!==challenge.hash){ack({ok:false,message:"رمز غير صحيح"});return;}
     challenge=undefined;ack({ok:true,message:"نجح اختبار تأكيد البريد"});
   });
   socket.on("logout", (raw: unknown) => {
     const token = typeof raw === "string" ? raw : "";
-    if (token) tokens.delete(token);
+    if (token && tokens.get(token) === authenticated.get(socket.id)) tokens.delete(token);
+    for (const room of socket.rooms) if (room.startsWith("group:")) void socket.leave(room);
     authenticated.delete(socket.id); socketNames.delete(socket.id); publishOnline();
   });
 
@@ -301,6 +302,7 @@ io.on("connection", (socket) => {
         tokens.set(token, name);
       }
 
+      for (const room of socket.rooms) if (room.startsWith("group:")) await socket.leave(room);
       socketNames.set(socket.id, name);
       authenticated.delete(socket.id);
       if (mode === "login" || mode === "register" || mode === "token") authenticated.set(socket.id,name);
@@ -315,7 +317,7 @@ io.on("connection", (socket) => {
   socket.on("admin", async (input: {action?:string;name?:string}, ack?: (r: {ok:boolean})=>void) => {
     try {
       const actor=authenticated.get(socket.id);
-      if (!actor || !pool || !(await pool.query("SELECT 1 FROM lamma_users WHERE name=$1 AND vip_level=8",[actor])).rowCount) { ack?.({ok:false}); return; }
+      if (actor !== "maher" || !pool) { ack?.({ok:false}); return; }
       const target=cleanName(input?.name);
       if(input?.action==="clear"){history.length=0;io.emit("historyCleared");}
       else if(target && target!==actor && input?.action==="mute"){muted.add(target);}
