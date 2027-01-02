@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { io } from "socket.io-client";
 import "./style.css";
+import Greedy from "./Greedy";
 
 type Msg = { id: string; name: string; text: string; at: number };
 type Reply = { error?: string; name: string; token?: string; history: Msg[] };
@@ -11,6 +12,7 @@ const colorOf = (n: string) => colors[[...n].reduce((a, c) => a + c.charCodeAt(0
 
 function App() {
   const [me, setMe] = useState("");
+  const [game, setGame] = useState(false);
   const [mode, setMode] = useState<"guest" | "login" | "register">("guest");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -64,6 +66,7 @@ function App() {
     </main>
   );
 
+  if (game) return <Greedy name={me} close={() => setGame(false)} />;
   return (
     <div className="mx-auto flex h-dvh max-w-5xl gap-3 p-3">
       <aside className="hidden w-52 overflow-y-auto rounded-3xl bg-grape p-4 text-white sm:block">
@@ -73,6 +76,7 @@ function App() {
       <main className="flex min-w-0 flex-1 flex-col rounded-3xl bg-white p-3">
         <header className="flex justify-between border-b-2 border-sky pb-2">
           <h1 className="text-2xl font-extrabold">العامة</h1>
+          <button className="btn" onClick={() => setGame(true)}>🎮 غريدي</button>
           <button onClick={() => {
             const token = localStorage.getItem("token");
             if (token) socket.emit("logout", token);
