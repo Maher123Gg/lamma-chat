@@ -10,10 +10,16 @@
 *{box-sizing:inherit;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 30%,#6a34c9,#1b0b45 70%);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:manipulation}
-main{max-width:600px;margin:auto;padding:6px;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto auto;gap:4px;justify-items:center;align-items:center;overflow:hidden}
+main{max-width:600px;margin:auto;padding:6px;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto auto auto;gap:4px;justify-items:center;align-items:center;overflow:hidden}
 h1{margin:0;font-size:1.5rem;color:#ffd45e;text-shadow:0 3px #7a3d00}
 .topbar{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;width:100%}
 .box{background:#0006;border:2px solid #ffc93c;border-radius:30px;padding:5px 12px;display:inline-block;font-weight:700;font-size:.9rem;color:#fff}
+/* ==== عملة ذهبية ثلاثية الأبعاد ==== */
+.coin3d{width:1.55em;height:1.55em;vertical-align:-.34em;filter:drop-shadow(0 2px 2px #0009);flex:0 0 auto;margin-inline-end:2px}
+/* ==== زر الصوت أعلى يمين الشاشة (مصغّر) ==== */
+#snd{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;z-index:30;width:36px;height:36px;border-radius:50%;border:2px solid #ffc93c;background:radial-gradient(#3a1d7a,#1d0b45);color:#ffe27a;font-size:1.05rem;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 0 #7a3d00,0 5px 10px #0008;padding:0;line-height:1}
+#snd:active{translate:0 2px;box-shadow:0 1px 0 #7a3d00}
+#snd.on{box-shadow:0 0 12px 3px #ffd45e88,0 3px 0 #7a3d00,0 5px 10px #0008}
 #wheel{position:relative;width:min(100%,46vh);aspect-ratio:1;justify-self:center;align-self:center;min-height:0}
 @media(max-height:620px){#wheel{width:min(100%,38vh)}}
 #wheel button{position:absolute;width:23%;aspect-ratio:1;border-radius:50%;border:4px solid #ffc93c;background:radial-gradient(#fff,#ffe1a6);color:#5a2300;font:700 .75rem system-ui;transform:translate(-50%,-50%);cursor:pointer;padding:0;box-shadow:0 6px 0 #a85a00,0 10px 14px #0009}
@@ -23,6 +29,7 @@ h1{margin:0;font-size:1.5rem;color:#ffd45e;text-shadow:0 3px #7a3d00}
 @media(prefers-reduced-motion:reduce){#wheel::before{animation:none}}
 #wheel.glow::before{animation:none;box-shadow:0 0 70px #ffd45e,0 0 120px #ff9d00,inset 0 0 40px #fff36a}
 #wheel button:active{translate:0 4px}
+#wheel button.sel{border-color:#7dff9b;box-shadow:0 0 18px 6px #7dff9b,0 6px 0 #a85a00}
 #wheel button.hot{scale:1.18;box-shadow:0 0 22px 10px #fff36a;background:#fff36a}
 #wheel button.win{scale:1.26;box-shadow:0 0 26px 12px #fff36a,0 0 60px 20px #ffb300;background:#fff36a;z-index:5;animation:winPulse .45s ease-in-out infinite alternate}
 @keyframes winPulse{to{scale:1.38}}
@@ -33,46 +40,102 @@ h1{margin:0;font-size:1.5rem;color:#ffd45e;text-shadow:0 3px #7a3d00}
 #chips{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;width:100%}
 #chips button{border:3px solid #fff;border-radius:50%;width:50px;height:50px;background:#1677c9;color:#fff;font:700 .7rem system-ui;flex:0 0 auto}
 #chips .on{background:#e38b12;transform:scale(1.15)}
+/* ===== صف الأوتوماتيكي + أرباح اليوم ===== */
+#autorow{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+#auto{background:linear-gradient(#b6f75e,#39a916 55%,#1f7d0a);border:2px solid #156b06;border-radius:999px;padding:4px 16px;color:#fff;font:900 .72rem system-ui;text-shadow:0 1px 0 #156b06,0 2px 3px #0006;box-shadow:0 3px 0 #156b06,0 5px 10px #0008,inset 0 2px 4px #fff8;cursor:pointer}
+#auto.on{box-shadow:0 0 0 2px #ffffff55,0 0 16px 6px #a4ff4d,0 3px 0 #156b06,inset 0 2px 4px #fff8;filter:brightness(1.08)}
+#auto:active{translate:0 2px;box-shadow:0 1px 0 #156b06}
+#earnbox{display:flex;align-items:center;gap:5px;background:#0006;border:2px solid #ffc93c;border-radius:999px;padding:4px 11px;font:800 .74rem system-ui;color:#ffe27a;box-shadow:0 3px 0 #7a3d00,0 5px 10px #0008;cursor:default}
+#earnbox b{color:#9dff6b;font-size:.82rem}
+#earnbox .dayhint{font-size:.6rem;opacity:.75;font-weight:700}
 .lbl{font-size:.85rem;opacity:.85}
-#hist{height:1.7em;overflow:hidden;white-space:nowrap;font-size:1.3rem;width:100%}
+#hist{height:1.7em;overflow:hidden;white-space:nowrap;font-size:1.3rem;width:100%;direction:ltr}
 p{margin:0;font-size:.7rem;opacity:.8}
 /* ==== مؤثرات النتيجة ==== */
 #fx{position:fixed;inset:0;pointer-events:none;z-index:20;opacity:0}
-#fx.win{background:radial-gradient(circle at 50% 42%,#fff7c2 0%,#ffd45e 28%,rgba(255,157,0,.55) 55%,transparent 75%);animation:fxFlash 1.3s ease-out}
-#fx.lose{background:radial-gradient(circle at 50% 50%,transparent 50%,rgba(180,20,20,.6) 100%);animation:fxFlash 1.1s ease-out}
-@keyframes fxFlash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
-#result{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.4);z-index:21;pointer-events:none;opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 24px;border-radius:26px;border:4px solid #ffc93c;background:linear-gradient(#ffffff22,#00000044);box-shadow:0 0 40px #ffd45e,0 10px 30px #000a;backdrop-filter:blur(3px);font-weight:800;text-shadow:0 2px 6px #000a}
-#result .amt{font-size:1.4rem;color:#ffe45e}
-#result svg{width:4.5rem;height:4.5rem;filter:drop-shadow(0 4px 6px #000a)}
-#result.lose{border-color:#c4161c;box-shadow:0 0 30px #c4161c,0 10px 30px #000a}
-#result.lose .amt{color:#ff9d9d}
-#result.show{animation:pop 1.6s cubic-bezier(.2,1.4,.4,1) forwards}
-@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-8deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(3deg)}32%{transform:translate(-50%,-50%) scale(1) rotate(0)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+#fx.win{background:radial-gradient(circle at 50% 42%,#fff7c2 0%,#ffd45e 28%,rgba(255,157,0,.55) 55%,transparent 75%);animation:fxFlash 1.8s ease-out}
+#fx.lose{background:radial-gradient(circle at 50% 50%,transparent 50%,rgba(180,20,20,.6) 100%);animation:fxFlash 1.6s ease-out}
+@keyframes fxFlash{0%{opacity:0}14%{opacity:1}100%{opacity:0}}
+#result{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%) scale(.4);z-index:21;pointer-events:none;opacity:0;width:min(90vw,380px);padding:14px 16px 12px;border-radius:26px;border:3px solid #ffc93c;background:radial-gradient(circle at 50% 28%,#c0401c,#5c120b 72%);box-shadow:0 0 46px #ffb30088,0 14px 34px #000c,inset 0 0 30px #0007;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:800;text-shadow:0 2px 4px #000a}
+#result .rtitle{font-size:.95rem;color:#fff}
+#result .rtitle b{color:#ffe45e}
+#result .rpic{position:relative;width:7.2rem;height:7.2rem;display:grid;place-items:center}
+#result .rpic::before{content:"";position:absolute;inset:-28%;border-radius:50%;background:repeating-conic-gradient(#ffd45e 0deg 9deg,transparent 9deg 18deg);opacity:.4;-webkit-mask:radial-gradient(circle,#000 25%,transparent 70%);mask:radial-gradient(circle,#000 25%,transparent 70%);animation:rays 14s linear infinite}
+@keyframes rays{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#result .rpic::before{animation:none}}
+#result .rpic svg{width:100%;height:100%;position:relative;filter:drop-shadow(0 8px 10px #000b)!important}
+#result .rline{display:flex;justify-content:space-between;align-items:center;width:100%;background:#0006;border:1px solid #ffffff26;border-radius:12px;padding:5px 10px;font-size:.82rem;color:#ffe9c9}
+#result .rval{display:flex;align-items:center;gap:5px}
+#result .rval b{color:#ffe45e;font-size:.95rem}
+#result .rval b.earn{color:#9dff6b}
+#result .rstat{font-size:.85rem;color:#fff}
+#result.lose{border-color:#c4161c;box-shadow:0 0 30px #c4161c99,0 14px 34px #000c,inset 0 0 30px #0007}
+#result.show{animation:popIn .4s cubic-bezier(.2,1.4,.4,1) both}
+#result.show.out{animation:popOut .42s ease-in forwards}
+@keyframes popIn{
+ 0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-8deg)}
+ 60%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(2deg)}
+ 100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}
+}
+@keyframes popOut{
+ 0%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+ 100%{opacity:0;transform:translate(-50%,-58%) scale(.9)}
+}
 @keyframes shake{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(4px,2px)}}
 main.shake{animation:shake .45s}
-@media(prefers-reduced-motion:reduce){#result.show{animation-duration:.5s}main.shake{animation:none}}
+@media(prefers-reduced-motion:reduce){#result.show{animation-duration:.2s}#result.show.out{animation-duration:.2s}main.shake{animation:none}}
 </style>
 </head>
 <body>
+<button id="snd" aria-label="الصوت" title="الصوت">🔈</button>
 <main id="app">
 <h1>غريدي لمة</h1>
 <div class="topbar">
 <button id="full" class="box">⛶ ملء الشاشة</button>
-<button id="music" class="box">🎵 الموسيقى</button>
-<div class="box">🪙 <span id="wallet"></span></div>
+<div class="box">
+  <svg class="coin3d" viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <radialGradient id="cFace" cx="34%" cy="26%" r="80%">
+        <stop offset="0" stop-color="#fffbe0"/>
+        <stop offset=".35" stop-color="#ffe066"/>
+        <stop offset=".72" stop-color="#ffb400"/>
+        <stop offset="1" stop-color="#a96200"/>
+      </radialGradient>
+      <linearGradient id="cEdge" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ffe89a"/>
+        <stop offset=".5" stop-color="#d98e00"/>
+        <stop offset="1" stop-color="#7d4600"/>
+      </linearGradient>
+      <radialGradient id="cIn" cx="40%" cy="28%" r="72%">
+        <stop offset="0" stop-color="#fffbd6"/>
+        <stop offset="1" stop-color="#ffc21a"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="32" cy="58" rx="19" ry="4" fill="#000" opacity=".35"/>
+    <circle cx="32" cy="35" r="24" fill="url(#cEdge)"/>
+    <circle cx="32" cy="31" r="24" fill="url(#cFace)" stroke="#9c5a00" stroke-width="1.2"/>
+    <circle cx="32" cy="31" r="18.5" fill="url(#cIn)" stroke="#b06a00" stroke-width="1.6"/>
+    <path d="M32 21L34.65 27.36L41.51 27.91L36.28 32.39L37.88 39.09L32 35.5L26.12 39.09L27.72 32.39L22.49 27.91L29.35 27.36Z" fill="#b06a00" opacity=".9"/>
+    <path d="M32 20L34.65 26.36L41.51 26.91L36.28 31.39L37.88 38.09L32 34.5L26.12 38.09L27.72 31.39L22.49 26.91L29.35 26.36Z" fill="#ffe57a"/>
+    <ellipse cx="23.5" cy="21.5" rx="8" ry="4.2" fill="#fff" opacity=".5" transform="rotate(-32 23.5 21.5)"/>
+  </svg>
+  <span id="wallet"></span>
+</div>
 </div>
 <div id="wheel"><div id="mid"><span>اختر صنفًا</span><b id="timer"></b></div></div>
-<div id="msg" aria-live="polite">حدِّد المبلغ، ثم اختر الصنف</div>
+<div id="msg" aria-live="polite">حدِّد المبلغ، ثم اختر الأصناف</div>
 <div id="chips"></div>
+<div id="autorow">
+  <button id="auto" aria-pressed="false">اتوماتيكي</button>
+  <div id="earnbox" title="أرباح اليوم (تتجدد يوميًا)">🪙 <span>مرابح اليوم</span> <b id="earnVal">0</b></div>
+</div>
 <div class="lbl">آخر النتائج</div>
 <div id="hist"></div>
 <p>تُمنح 20 مليونًا كل يوم مجانًا، مع هدية مليار مرة واحدة. لا تُشترى ولا تُسحب.</p>
 </main>
 <div id="fx"></div>
 <div id="result"></div>
-<script src="/socket.io/socket.io.js"></script>
 <script>
-const socket=io();
 const I=p=>`<svg viewBox="0 0 64 64" width="1.3em" height="1.3em" style="vertical-align:middle;filter:drop-shadow(0 3px 2px #0007)" stroke="#4a1d00" stroke-width="2" stroke-linejoin="round">${p}</svg>`;
 const sh='<ellipse cx="23" cy="25" rx="7" ry="4" fill="#fff" opacity=".6" stroke="none" transform="rotate(-35 23 25)"/>';
 const F=[
@@ -98,25 +161,47 @@ F.splice(0,8,
 );
 let ac;
 function tone(f,d=.15,v=.15,at=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const t=ac.currentTime+at;[[1,1],[2.01,.4]].forEach(([m,k])=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*m;g.gain.setValueAtTime(v*k,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)})}catch(e){}}
-const $=i=>document.getElementById(i),fmt=n=>n>=1e9?+(n/1e9).toFixed(2)+'B':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'K':n;
+const $=i=>document.getElementById(i);
+const fmt=n=>{const s=n<0?'-':'';n=Math.abs(n);return s+(n>=1e9?+(n/1e9).toFixed(2)+'B':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'K':n)};
 const DAILY=2e7,today=new Date().toDateString();
-let w={coins:0,day:''},bet=1e5,bets={},left=0,busy=false,hist=[],fxT;
+let w={coins:0,day:''},bet=1e5,bets={},left=0,busy=false,hist=[],fxT,outT;
+let roundBet=0,roundWon=0,roundNo=1,autoOn=false;
 try{w=JSON.parse(localStorage.getItem('lamma-wallet'))||w}catch(e){}
 if(w.day!==today){w.coins+=DAILY;w.day=today}
 if(!w.test20){w.coins=Math.max(w.coins,2e7);w.test20=true}
 if(!w.plus100){w.coins+=1e8;w.plus100=true}
 if(!w.plus1b){w.coins+=1e9;w.plus1b=true}
+if(!w.stats||w.stats.day!==today)w.stats={day:today,won:0};
+const st=w.stats;
+function updateEarn(){$('earnVal').textContent=fmt(st.won)}
 function burst(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<n;i++){const c=document.createElement('i');c.textContent=i%3?'✦':'🪙';c.style.cssText='position:fixed;left:50%;top:42%;color:#ffe45e;font-style:normal;pointer-events:none;z-index:22;text-shadow:0 0 10px #ffb300;font-size:'+(16+Math.random()*22)+'px';document.body.append(c);const a=Math.random()*6.3,r=90+Math.random()*240;c.animate([{transform:'none'},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) rotate(540deg)`,opacity:1,offset:.7},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r+170}px)`,opacity:0}],{duration:1000+Math.random()*700,easing:'ease-out'}).onfinish=()=>c.remove()}}
 function save(){$('wallet').textContent=w.coins.toLocaleString('en');try{localStorage.setItem('lamma-wallet',JSON.stringify(w))}catch(e){}}
-function showFx(kind,win,got){
+function showFx(win,got){
  const f=$('fx'),r=$('result'),app=$('app');
- clearTimeout(fxT);
+ clearTimeout(fxT);clearTimeout(outT);
  f.className='';r.className='';void f.offsetWidth;
- f.className=kind;
- r.innerHTML=`<div>${F[win][0]}</div><div class="amt">${got?`+${fmt(got)} 🪙`:'حظ أوفر 🌙'}</div>`;
- r.className='show'+(kind==='lose'?' lose':'');
- if(kind==='lose'){app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake')}
- fxT=setTimeout(()=>{f.className='';r.className='';app.classList.remove('shake')},1650);
+ f.className=got?'win':'lose';
+ r.innerHTML=
+  `<div class="rtitle">نتائج الجولة <b>${roundNo}</b></div>`+
+  `<div class="rpic">${F[win][0]}</div>`+
+  `<div class="rline"><span>أرباح هذه الجولة</span><span class="rval">🪙<b class="earn">${fmt(got)}</b></span></div>`+
+  `<div class="rline"><span>رهانات هذه الجولة</span><span class="rval">🪙<b>${fmt(roundBet)}</b></span></div>`+
+  `<div class="rstat">${got?'🎉 مبارك! ربحت '+fmt(got)+' 🪙':'🌙 حظ أوفر هذه المرة'}</div>`;
+ r.className='show'+(got?'':' lose');
+ if(!got){app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake')}
+ outT=setTimeout(()=>r.classList.add('out'),6300);
+ fxT=setTimeout(()=>{f.className='';r.className='';app.classList.remove('shake')},6800);
+}
+function placeBet(i){
+ const already=!!bets[i];
+ if(!already&&Object.keys(bets).length>=6)return false;
+ if(w.coins<bet)return false;
+ w.coins-=bet;save();
+ bets[i]=(bets[i]||0)+bet;roundBet+=bet;
+ const b=btns[i],s=b.querySelector('small');
+ s.hidden=false;s.textContent=fmt(bets[i]);
+ b.classList.add('sel');
+ return true;
 }
 const btns=F.map(([e,m],i)=>{
  const b=document.createElement('button'),a=(i+.5)*Math.PI/4;
@@ -124,12 +209,11 @@ const btns=F.map(([e,m],i)=>{
  b.innerHTML=`<span>${e}</span>×${m}<small hidden></small>`;
  b.onclick=()=>{
   if(busy)return;
+  const already=!!bets[i];
+  if(!already&&Object.keys(bets).length>=6){$('msg').textContent='لا يمكن إضافة المزيد';return}
   if(w.coins<bet){$('msg').textContent='رصيدك لا يكفي. خفِّض المبلغ، أو عُد غدًا.';return}
-  socket.emit('placeGameBet',{index:i,amount:String(bet)},reply=>{
-   if(reply?.error){$('msg').textContent=reply.error;return}
-   w.coins-=bet;save();tone(988,.12);tone(1319,.25,.12,.07);bets[i]=(bets[i]||0)+bet;
-   const s=b.querySelector('small');s.hidden=false;s.textContent=fmt(bets[i]);
-  });
+  placeBet(i);tone(988,.12);tone(1319,.25,.12,.07);
+  $('msg').textContent='تم الرهان ✓';
  };
  $('wheel').append(b);return b;
 });
@@ -138,72 +222,82 @@ const btns=F.map(([e,m],i)=>{
  c.onclick=()=>{bet=v;[...$('chips').children].forEach(x=>x.className=x===c?'on':'')};
  $('chips').append(c);
 });
-let serverGame=null,gameClock=0,bettingRound=-1,resultRound=-1;
-function start(){
- $('msg').textContent='ضع اختيارك الآن';
-}
-function spin(win,roundId){
- const roundBets={...bets};
- busy=true;$('msg').textContent='تدور العجلة الآن…';
- const steps=32+win;let n=0;
- (function hop(){
-  btns.forEach((b,i)=>b.classList.toggle('hot',i===n%8));
-  if(n<steps){tone(420+(n%8)*45,.07,.12);n++;setTimeout(hop,50+(n/steps)**3*280);return}
-  const got=(roundBets[win]||0)*F[win][1];w.coins+=got;save();
-  btns.forEach(b=>b.classList.remove('hot'));
-  if(bettingRound===roundId){
-   btns[win].classList.add('win');
-   $('wheel').classList.add('glow');
-  }
-  if(got){burst(90)}
-  showFx(got?'win':'lose',win,got);
-  if(got)[523,659,784,1047,1319].forEach((f,k)=>tone(f,.4,.15,k*.11));else{tone(220,.3);tone(165,.5,.15,.18)}
-  $('msg').innerHTML=F[win][0]+(got?` مبارك! ربحتَ ${fmt(got)}`:Object.keys(roundBets).length?' لم يحالفك الحظ هذه المرة':' نتيجة الجولة');
-  hist=[F[win][0],...hist].slice(0,8);$('hist').innerHTML=hist.join(' ');
-  setTimeout(()=>{
-   if(bettingRound!==roundId)return;
-   bets={};busy=false;
-   btns.forEach(b=>{b.classList.remove('win');b.querySelector('small').hidden=true});
-   $('wheel').classList.remove('glow');
-  },1800);
- })();
-}
-function applyGameState(state){
- serverGame=state;
- if(!serverGame)return;
- if(gameClock)clearInterval(gameClock);
- if(serverGame.phase==='betting'){
-  if(bettingRound!==serverGame.roundId){
-   bettingRound=serverGame.roundId;
-   bets={};busy=false;
-   btns.forEach(b=>{b.classList.remove('win','hot');b.querySelector('small').hidden=true});
-   $('wheel').classList.remove('glow');
-  }
-  start();
-  const tick=()=>{
-   left=Math.max(0,Math.ceil((serverGame.bettingEndsAt-Date.now())/1000));
-   $('timer').textContent=left||'';
-   if(left>0&&left<4)tone(700,.12,.2);
-  };
-  tick();gameClock=setInterval(tick,200);
- }else if(serverGame.phase==='result'){
-  $('timer').textContent='';
-  if(serverGame.win>=0&&resultRound!==serverGame.roundId){
-   resultRound=serverGame.roundId;
-   spin(serverGame.win,serverGame.roundId);
-  }
+function autoPlace(){
+ if(!autoOn||busy)return;
+ const pool=[...Array(8).keys()].sort(()=>Math.random()-.5).slice(0,6);
+ let placed=0;
+ for(const i of pool){
+  if(bets[i])continue;
+  if(Object.keys(bets).length>=6)break;
+  if(w.coins<bet)break;
+  if(placeBet(i))placed++;
+ }
+ if(placed){
+  tone(988,.1);tone(1319,.2,.12,.06);
+  $('msg').textContent='الرهان الأوتوماتيكي ✓';
+ }else if(w.coins<bet){
+  autoOn=false;$('auto').classList.remove('on');$('auto').textContent='اتوماتيكي';$('auto').setAttribute('aria-pressed','false');
+  $('msg').textContent='رصيدك لا يكفي — تم إيقاف الأوتوماتيكي';
  }
 }
-socket.on('gameState',applyGameState);
-socket.on('connect',()=>socket.emit('getGameState'));
-socket.on('disconnect',()=>{$('timer').textContent='';$('msg').textContent='انقطع الاتصال بالسيرفر'});
-save();
-applyGameState({roundId:0,phase:'betting',bettingEndsAt:Date.now()+20000,resultEndsAt:Date.now()+28000,win:null});
+$('auto').onclick=()=>{
+ autoOn=!autoOn;
+ $('auto').classList.toggle('on',autoOn);
+ $('auto').textContent=autoOn?'اتوماتيكي ✓':'اتوماتيكي';
+ $('auto').setAttribute('aria-pressed',autoOn);
+ if(autoOn){
+  if(busy){$('msg').textContent='سيبدأ الرهان الأوتوماتيكي في الجولة القادمة'}
+  else autoPlace();
+ }else $('msg').textContent='تم إيقاف الأوتوماتيكي';
+};
+function start(){
+ left=20;$('timer').textContent=left;
+ $('msg').textContent='ضع رهانك ثم انتظر الدوران';
+ if(autoOn)setTimeout(autoPlace,600);
+ const t=setInterval(()=>{$('timer').textContent=--left||'';if(left&&left<4)tone(700,.12,.2);if(!left){clearInterval(t);spin()}},1000);
+}
+function pick(){let r=Math.random()*F.reduce((s,f)=>s+1/f[1],0);return F.findIndex(f=>(r-=1/f[1])<=0)}
+function spin(){
+ busy=true;$('msg').textContent='تدور العجلة الآن…';
+ const win=pick(),steps=32+win;let n=0;
+ (function hop(){
+  btns.forEach((b,i)=>b.classList.toggle('hot',i===n%8));
+  if(n<steps){
+   tone(420+(n%8)*45,.07,.12);
+   n++;
+   setTimeout(hop,50+(n/steps)**3*280);
+   return;
+  }
+  tone(880,.12,.15);
+  setTimeout(()=>{
+   const got=(bets[win]||0)*F[win][1];
+   w.coins+=got;roundWon=got;
+   st.won+=got;updateEarn();
+   save();
+   btns.forEach(b=>b.classList.remove('hot'));
+   btns[win].classList.add('win');
+   $('wheel').classList.add('glow');
+   if(got){burst(90)}
+   showFx(win,got);
+   if(got)[523,659,784,1047,1319].forEach((f,k)=>tone(f,.4,.15,k*.11));else{tone(220,.3);tone(165,.5,.15,.18)}
+   $('msg').innerHTML=F[win][0]+(got?` مبارك! ربحتَ ${fmt(got)}`:Object.keys(bets).length?' لم يحالفك الحظ هذه المرة':' نتيجة الجولة');
+   hist=[F[win][0],...hist].slice(0,8);$('hist').innerHTML=hist.join(' ');
+   setTimeout(()=>{
+    bets={};roundBet=0;roundWon=0;busy=false;
+    btns.forEach(b=>{b.classList.remove('win','sel');b.querySelector('small').hidden=true});
+    $('wheel').classList.remove('glow');
+    roundNo++;
+    start();
+   },7300);
+  },400);
+ })();
+}
+save();updateEarn();start();
 const mel=[523,0,659,784,880,0,784,659,587,0,659,784,659,587,523,0],bass=[131,165,147,196];
 let song,step=0;
-$('music').onclick=()=>{
- if(song){clearInterval(song);song=0;$('music').textContent='🎵 الموسيقى';return}
- $('music').textContent='⏸ إيقاف الموسيقى';
+$('snd').onclick=()=>{
+ if(song){clearInterval(song);song=0;$('snd').textContent='🔇';$('snd').classList.remove('on');return}
+ $('snd').textContent='🔊';$('snd').classList.add('on');
  const play=()=>{if(document.hidden)return;const f=mel[step%16];if(f)tone(f,.45,.05);if(step%4===0)tone(bass[step/4%4],1.2,.08);step++};
  play();song=setInterval(play,300);
 };
