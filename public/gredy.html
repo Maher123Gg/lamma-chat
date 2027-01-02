@@ -142,22 +142,26 @@ let serverGame=null,gameClock=0,bettingRound=-1,resultRound=-1;
 function start(){
  $('msg').textContent='ضع اختيارك الآن';
 }
-function spin(win){
+function spin(win,roundId){
+ const roundBets={...bets};
  busy=true;$('msg').textContent='تدور العجلة الآن…';
  const steps=32+win;let n=0;
  (function hop(){
   btns.forEach((b,i)=>b.classList.toggle('hot',i===n%8));
   if(n<steps){tone(420+(n%8)*45,.07,.12);n++;setTimeout(hop,50+(n/steps)**3*280);return}
-  const got=(bets[win]||0)*F[win][1];w.coins+=got;save();
+  const got=(roundBets[win]||0)*F[win][1];w.coins+=got;save();
   btns.forEach(b=>b.classList.remove('hot'));
-  btns[win].classList.add('win');
-  $('wheel').classList.add('glow');
+  if(bettingRound===roundId){
+   btns[win].classList.add('win');
+   $('wheel').classList.add('glow');
+  }
   if(got){burst(90)}
   showFx(got?'win':'lose',win,got);
   if(got)[523,659,784,1047,1319].forEach((f,k)=>tone(f,.4,.15,k*.11));else{tone(220,.3);tone(165,.5,.15,.18)}
-  $('msg').innerHTML=F[win][0]+(got?` مبارك! ربحتَ ${fmt(got)}`:Object.keys(bets).length?' لم يحالفك الحظ هذه المرة':' نتيجة الجولة');
+  $('msg').innerHTML=F[win][0]+(got?` مبارك! ربحتَ ${fmt(got)}`:Object.keys(roundBets).length?' لم يحالفك الحظ هذه المرة':' نتيجة الجولة');
   hist=[F[win][0],...hist].slice(0,8);$('hist').innerHTML=hist.join(' ');
   setTimeout(()=>{
+   if(bettingRound!==roundId)return;
    bets={};busy=false;
    btns.forEach(b=>{b.classList.remove('win');b.querySelector('small').hidden=true});
    $('wheel').classList.remove('glow');
@@ -184,7 +188,7 @@ function applyGameState(state){
   tick();gameClock=setInterval(tick,200);
  }else if(serverGame.win>=0&&resultRound!==serverGame.roundId){
   resultRound=serverGame.roundId;
-  spin(serverGame.win);
+  spin(serverGame.win,serverGame.roundId);
  }
 }
 socket.on('gameState',applyGameState);
