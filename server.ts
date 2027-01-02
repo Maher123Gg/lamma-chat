@@ -38,6 +38,8 @@ const digest = (code:string) => createHash("sha256").update(code).digest("hex");
 
 async function initDatabase() {
   if (!pool) return;
+  await pool.query("CREATE TABLE IF NOT EXISTS lamma_groups (id UUID PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS lamma_groups_name_idx ON lamma_groups(lower(name))");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS lamma_users (
       name TEXT PRIMARY KEY,
@@ -103,6 +105,27 @@ async function login(name: string, password: string) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("createGroup", async (raw: unknown, ack: (r: object)=>void) => {
+    if(typeof ack !== "function") return;
+    const owner=authenticated.get(socket.id);
+    if(!owner || !pool){ack({error:"سجل الدخول بحسابك"});return;}
+    const name=typeof raw==="string"?raw.trim().slice(0,60):"";
+    if(name.length<2){ack({error:"أدخل اسم جروب صالح"});return;}
+    try {
+      const result=await pool.query("INSERT INTO lamma_groups(id,name,owner) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id,name",[randomUUID(),name,owner]);
+      ack(result.rows[0]?{group:result.rows[0]}:{error:"اسم الجروب مستخدم"});
+    } catch {ack({error:"تعذر إنشاء الجروب"});}
+  });
+  socket.on("searchGroups", async (raw: unknown, ack: (r: object)=>void) => {
+    if(typeof ack !== "function") return;
+    if(!authenticated.has(socket.id)||!pool){ack({error:"سجل الدخول بحسابك"});return;}
+    const query=typeof raw==="string"?raw.trim().toLowerCase().slice(0,60):"";
+    if(!query){ack({groups:[]});return;}
+    try {
+      const result=await pool.query("SELECT id,name FROM lamma_groups WHERE strpos(lower(name),$1)>0 ORDER BY name LIMIT 30",[query]);
+      ack({groups:result.rows});
+    } catch {ack({error:"تعذر البحث عن الجروبات"});}
+  });
   socket.on("profileSelf", async (ack: (r: object) => void) => {
     if (typeof ack !== "function") return;
     const name = authenticated.get(socket.id);
