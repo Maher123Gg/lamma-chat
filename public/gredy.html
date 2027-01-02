@@ -41,6 +41,7 @@
       box-shadow: 0 6px 0 #a85a00, 0 10px 14px #0009;
     }
     .item span { display: block; font-size: 26px; }
+    .item .bet-amount { display: block; margin-top: 3px; font-size: 12px; line-height: 1.1; color: #7a2600; font-weight: 900; white-space: nowrap; }
     .item.selected { scale: 1.2; background: #fff36a; box-shadow: 0 0 25px #fff36a; }
     #center {
       position: absolute; left: 32%; top: 32%; width: 36%; height: 36%;
@@ -105,7 +106,7 @@
       button.className = "item";
       button.style.left = 50 + 38 * Math.sin(angle) + "%";
       button.style.top = 50 - 38 * Math.cos(angle) + "%";
-      button.innerHTML = `<span>${icon}</span>×${multiplier}`;
+      button.innerHTML = `<span>${icon}</span>×${multiplier}<small class="bet-amount"></small>`;
       button.onclick = () => {
         if (running) return;
         if (wallet < bet) {
@@ -114,6 +115,7 @@
         }
         wallet -= bet;
         bets[i] += bet;
+        button.querySelector(".bet-amount").textContent = `رهان: ${fmt(bets[i])}`;
         save();
         $("msg").textContent = `تم اختيار ${icon} بمبلغ ${fmt(bets[i])}`;
       };
@@ -171,6 +173,7 @@
         $("history").textContent = `${foods[win][0]} ${$("history").textContent}`.slice(0, 32);
         setTimeout(() => {
           bets = Array(8).fill(0);
+          itemButtons.forEach(button => button.querySelector(".bet-amount").textContent = "");
           running = false;
           itemButtons.forEach(button => button.classList.remove("selected"));
           $("wheel").classList.remove("hot");
