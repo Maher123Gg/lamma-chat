@@ -103,6 +103,25 @@ async function login(name: string, password: string) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("profileSelf", async (ack: (r: object) => void) => {
+    if (typeof ack !== "function") return;
+    const name = authenticated.get(socket.id);
+    if (!name || !pool) { ack({error:"سجل الدخول بحسابك"}); return; }
+    try {
+      const result = await pool.query("SELECT name,email,vip_level FROM lamma_users WHERE name=$1",[name]);
+      ack(result.rows[0] || {error:"الحساب غير موجود"});
+    } catch { ack({error:"تعذر تحميل الملف الشخصي"}); }
+  });
+  socket.on("searchUsers", async (raw: unknown, ack: (r: object) => void) => {
+    if (typeof ack !== "function") return;
+    if (!authenticated.has(socket.id) || !pool) { ack({error:"سجل الدخول بحسابك"}); return; }
+    const query = cleanName(raw);
+    if (!query) { ack({users:[]}); return; }
+    try {
+      const result = await pool.query("SELECT name FROM lamma_users WHERE strpos(lower(name),$1)>0 ORDER BY name LIMIT 30",[query]);
+      ack({users:result.rows.map(row=>row.name)});
+    } catch { ack({error:"تعذر البحث"}); }
+  });
   socket.on("emailTest", async (ack: (r:{ok:boolean;message:string})=>void) => {
     if(typeof ack !== "function") return;
     if(!authenticated.has(socket.id) || authenticated.get(socket.id)!=="maher" || !pool || !process.env.RESEND_API_KEY || !process.env.LAMMA_ADMIN_EMAIL) {ack({ok:false,message:"يلزم دخول المدير وإعداد البريد"});return;}
