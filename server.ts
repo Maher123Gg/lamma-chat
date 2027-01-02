@@ -18,8 +18,9 @@ const port = Number(process.env.PORT || 3000);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(here, "dist");
 
-const GAME_CYCLE_MS = 22000;
 const GAME_BETTING_MS = 20000;
+const GAME_RESULT_MS = 8000;
+const GAME_CYCLE_MS = GAME_BETTING_MS + GAME_RESULT_MS;
 let gameRound = {
   roundId: 0,
   phase: "betting" as "betting" | "result",

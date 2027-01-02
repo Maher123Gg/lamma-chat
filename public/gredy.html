@@ -186,16 +186,19 @@ function applyGameState(state){
    if(left>0&&left<4)tone(700,.12,.2);
   };
   tick();gameClock=setInterval(tick,200);
- }else if(serverGame.win>=0&&resultRound!==serverGame.roundId){
-  resultRound=serverGame.roundId;
-  spin(serverGame.win,serverGame.roundId);
+ }else if(serverGame.phase==='result'){
+  $('timer').textContent='';
+  if(serverGame.win>=0&&resultRound!==serverGame.roundId){
+   resultRound=serverGame.roundId;
+   spin(serverGame.win,serverGame.roundId);
+  }
  }
 }
 socket.on('gameState',applyGameState);
 socket.on('connect',()=>socket.emit('getGameState'));
 socket.on('disconnect',()=>{$('timer').textContent='';$('msg').textContent='انقطع الاتصال بالسيرفر'});
 save();
-applyGameState({roundId:0,phase:'betting',bettingEndsAt:Date.now()+20000,resultEndsAt:Date.now()+22000,win:null});
+applyGameState({roundId:0,phase:'betting',bettingEndsAt:Date.now()+20000,resultEndsAt:Date.now()+28000,win:null});
 const mel=[523,0,659,784,880,0,784,659,587,0,659,784,659,587,523,0],bass=[131,165,147,196];
 let song,step=0;
 $('music').onclick=()=>{
