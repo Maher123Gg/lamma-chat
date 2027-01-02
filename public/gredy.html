@@ -1,193 +1,176 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>غريدي لمة</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0; min-height: 100dvh; overflow: hidden;
-      background: radial-gradient(circle at 50% 20%, #7048e8, #24104e 72%);
-      color: #fff; font-family: system-ui, "Baloo Bhaijaan 2", sans-serif;
-      text-align: center;
-    }
-    main {
-      max-width: 600px; height: 100dvh; margin: auto; padding: 10px;
-      display: grid; grid-template-rows: auto auto minmax(180px, 1fr) auto auto auto;
-      gap: 8px; align-items: center;
-    }
-    h1 { margin: 0; color: #ffd43b; text-shadow: 0 3px #7a3d00; }
-    .topbar { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-    .box {
-      border: 2px solid #ffd43b; border-radius: 999px; background: #0006;
-      padding: 6px 12px; font-weight: 700;
-    }
-    #wheel {
-      position: relative; width: min(100%, 46vh); aspect-ratio: 1;
-      margin: auto; border-radius: 50%;
-      border: 14px solid #ffd43b;
-      background: repeating-conic-gradient(#7048e8 0 45deg, #4f238f 45deg 90deg);
-      box-shadow: 0 0 35px #ffd43b, inset 0 0 30px #ff9d00;
-    }
-    #wheel.hot { box-shadow: 0 0 60px #fff36a, inset 0 0 40px #ff9d00; }
-    #items { position: absolute; inset: 0; }
-    .item {
-      position: absolute; width: 22%; aspect-ratio: 1;
-      transform: translate(-50%, -50%); border: 4px solid #ffd43b;
-      border-radius: 50%; background: #fff4ca; color: #5a2300;
-      font: 800 16px system-ui; cursor: pointer;
-      box-shadow: 0 6px 0 #a85a00, 0 10px 14px #0009;
-    }
-    .item span { display: block; font-size: 26px; }
-    .item .bet-amount { display: block; margin-top: 3px; font-size: 12px; line-height: 1.1; color: #7a2600; font-weight: 900; white-space: nowrap; }
-    .item.selected { scale: 1.2; background: #fff36a; box-shadow: 0 0 25px #fff36a; }
-    #center {
-      position: absolute; left: 32%; top: 32%; width: 36%; height: 36%;
-      border-radius: 50%; border: 5px solid #ffd43b; background: #2a1266;
-      display: grid; place-content: center; pointer-events: none; font-weight: 800;
-    }
-    #timer { font-size: 28px; display: block; }
-    #msg { min-height: 48px; display: grid; place-items: center; color: #ffe27a; font-weight: 700; }
-    #bets { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-    #bets button {
-      border: 3px solid #fff; border-radius: 999px; min-width: 58px; height: 48px;
-      background: #1677c9; color: #fff; font-weight: 800;
-    }
-    #bets button.on { background: #e38b12; transform: scale(1.08); }
-    #history { min-height: 30px; font-size: 24px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>غريدي لمة</title>
+<meta name="claude:search" content="لعبة عجلة أكل للتسلية بالعربي بكوينز مجانية تتجدد كل يوم. يختار اللاعب صنفاً وتدور العجلة. لا شراء ولا سحب.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:inherit;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 30%,#6a34c9,#1b0b45 70%);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:manipulation}
+main{max-width:600px;margin:auto;padding:6px;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto auto;gap:4px;justify-items:center;align-items:center;overflow:hidden}
+h1{margin:0;font-size:1.5rem;color:#ffd45e;text-shadow:0 3px #7a3d00}
+.topbar{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;width:100%}
+.box{background:#0006;border:2px solid #ffc93c;border-radius:30px;padding:5px 12px;display:inline-block;font-weight:700;font-size:.9rem;color:#fff}
+#wheel{position:relative;width:min(100%,46vh);aspect-ratio:1;justify-self:center;align-self:center;min-height:0}
+@media(max-height:620px){#wheel{width:min(100%,38vh)}}
+#wheel button{position:absolute;width:23%;aspect-ratio:1;border-radius:50%;border:4px solid #ffc93c;background:radial-gradient(#fff,#ffe1a6);color:#5a2300;font:700 .75rem system-ui;transform:translate(-50%,-50%);cursor:pointer;padding:0;box-shadow:0 6px 0 #a85a00,0 10px 14px #0009}
+#wheel button span{display:block;font-size:2rem;line-height:1}
+#wheel::before{content:"";position:absolute;inset:8%;border-radius:50%;border:14px solid #ffc93c;box-shadow:0 0 30px #ffd45e,inset 0 0 20px #ff9d00;background:repeating-conic-gradient(#7b2fd0 0 22.5deg,#52189a 0 45deg);animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 55px #ff9d00,inset 0 0 35px #fff36a}}
+@media(prefers-reduced-motion:reduce){#wheel::before{animation:none}}
+#wheel.glow::before{animation:none;box-shadow:0 0 70px #ffd45e,0 0 120px #ff9d00,inset 0 0 40px #fff36a}
+#wheel button:active{translate:0 4px}
+#wheel button.hot{scale:1.18;box-shadow:0 0 22px 10px #fff36a;background:#fff36a}
+#wheel button.win{scale:1.26;box-shadow:0 0 26px 12px #fff36a,0 0 60px 20px #ffb300;background:#fff36a;z-index:5;animation:winPulse .45s ease-in-out infinite alternate}
+@keyframes winPulse{to{scale:1.38}}
+#wheel small{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:#c4161c;color:#fff;border-radius:10px;padding:0 5px;white-space:nowrap}
+#mid{position:absolute;inset:32%;border-radius:50%;background:#2a1266;border:5px solid #ffc93c;display:grid;place-content:center;font-weight:700;pointer-events:none}
+#mid b{font-size:2rem}
+#msg{height:2.6em;overflow:hidden;width:100%;padding:0 4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.95rem;line-height:1.2;color:#ffe27a}
+#chips{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;width:100%}
+#chips button{border:3px solid #fff;border-radius:50%;width:50px;height:50px;background:#1677c9;color:#fff;font:700 .7rem system-ui;flex:0 0 auto}
+#chips .on{background:#e38b12;transform:scale(1.15)}
+.lbl{font-size:.85rem;opacity:.85}
+#hist{height:1.7em;overflow:hidden;white-space:nowrap;font-size:1.3rem;width:100%}
+p{margin:0;font-size:.7rem;opacity:.8}
+/* ==== مؤثرات النتيجة ==== */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:20;opacity:0}
+#fx.win{background:radial-gradient(circle at 50% 42%,#fff7c2 0%,#ffd45e 28%,rgba(255,157,0,.55) 55%,transparent 75%);animation:fxFlash 1.3s ease-out}
+#fx.lose{background:radial-gradient(circle at 50% 50%,transparent 50%,rgba(180,20,20,.6) 100%);animation:fxFlash 1.1s ease-out}
+@keyframes fxFlash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+#result{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.4);z-index:21;pointer-events:none;opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 24px;border-radius:26px;border:4px solid #ffc93c;background:linear-gradient(#ffffff22,#00000044);box-shadow:0 0 40px #ffd45e,0 10px 30px #000a;backdrop-filter:blur(3px);font-weight:800;text-shadow:0 2px 6px #000a}
+#result .amt{font-size:1.4rem;color:#ffe45e}
+#result svg{width:4.5rem;height:4.5rem;filter:drop-shadow(0 4px 6px #000a)}
+#result.lose{border-color:#c4161c;box-shadow:0 0 30px #c4161c,0 10px 30px #000a}
+#result.lose .amt{color:#ff9d9d}
+#result.show{animation:pop 1.6s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-8deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(3deg)}32%{transform:translate(-50%,-50%) scale(1) rotate(0)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(4px,2px)}}
+main.shake{animation:shake .45s}
+@media(prefers-reduced-motion:reduce){#result.show{animation-duration:.5s}main.shake{animation:none}}
+</style>
 </head>
 <body>
-  <main>
-    <h1>غريدي لمة</h1>
-    <div class="topbar">
-      <button class="box" id="fullscreen">⛶ ملء الشاشة</button>
-      <div class="box">🪙 <span id="wallet">0</span></div>
-    </div>
-    <div id="wheel">
-      <div id="items"></div>
-      <div id="center"><span>اختر صنفًا</span><b id="timer"></b></div>
-    </div>
-    <div id="msg" aria-live="polite">حدّد المبلغ، ثم اختر الصنف</div>
-    <div id="bets"></div>
-    <div id="history"></div>
-  </main>
-  <script>
-    const foods = [
-      ["🍔", 10], ["🧀", 15], ["🐟", 25], ["🦀", 45],
-      ["🥦", 5], ["🍇", 5], ["🥕", 5], ["🍅", 5]
-    ];
-    const key = "lamma-gredy-wallet";
-    let wallet = 20_000_000;
-    try {
-      const saved = JSON.parse(localStorage.getItem(key));
-      if (saved && Number.isFinite(saved)) wallet = saved;
-    } catch {}
-    let bet = 100_000;
-    let bets = Array(8).fill(0);
-    let running = false;
-    let timerValue = 20;
-    const $ = id => document.getElementById(id);
-    const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(1) + "B" :
-      n >= 1e6 ? (n / 1e6).toFixed(1) + "M" :
-      n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : n;
-    function save() {
-      $("wallet").textContent = fmt(wallet);
-      localStorage.setItem(key, String(wallet));
-    }
-    save();
-
-    const items = $("items");
-    const itemButtons = foods.map(([icon, multiplier], i) => {
-      const button = document.createElement("button");
-      const angle = (i + 0.5) * Math.PI / 4;
-      button.className = "item";
-      button.style.left = 50 + 38 * Math.sin(angle) + "%";
-      button.style.top = 50 - 38 * Math.cos(angle) + "%";
-      button.innerHTML = `<span>${icon}</span>×${multiplier}<small class="bet-amount"></small>`;
-      button.onclick = () => {
-        if (running) return;
-        if (wallet < bet) {
-          $("msg").textContent = "الرصيد لا يكفي لهذا المبلغ";
-          return;
-        }
-        wallet -= bet;
-        bets[i] += bet;
-        button.querySelector(".bet-amount").textContent = `رهان: ${fmt(bets[i])}`;
-        save();
-        $("msg").textContent = `تم اختيار ${icon} بمبلغ ${fmt(bets[i])}`;
-      };
-      items.append(button);
-      return button;
-    });
-
-    [100_000, 500_000, 1_000_000, 5_000_000, 100_000_000, 1_000_000_000].forEach((value, i) => {
-      const button = document.createElement("button");
-      button.textContent = fmt(value);
-      if (i === 0) button.className = "on";
-      button.onclick = () => {
-        bet = value;
-        [...$("bets").children].forEach(x => x.className = x === button ? "on" : "");
-      };
-      $("bets").append(button);
-    });
-
-    function startRound() {
-      timerValue = 20;
-      $("timer").textContent = timerValue;
-      $("msg").textContent = "ضع اختيارك الآن";
-      const interval = setInterval(() => {
-        timerValue--;
-        $("timer").textContent = timerValue || "";
-        if (!timerValue) {
-          clearInterval(interval);
-          spin();
-        }
-      }, 1000);
-    }
-
-    function spin() {
-      running = true;
-      $("msg").textContent = "تدور العجلة الآن…";
-      const win = Math.floor(Math.random() * 8);
-      const steps = 32 + win;
-      let step = 0;
-      function hop() {
-        itemButtons.forEach((button, i) => button.classList.toggle("selected", i === step % 8));
-        $("wheel").classList.toggle("hot", step % 2 === 0);
-        if (step < steps) {
-          step++;
-          setTimeout(hop, 50 + (step / steps) ** 3 * 280);
-          return;
-        }
-        itemButtons.forEach(button => button.classList.remove("selected"));
-        itemButtons[win].classList.add("selected");
-        const amount = bets[win] * foods[win][1];
-        wallet += amount;
-        save();
-        $("msg").textContent = amount
-          ? `${foods[win][0]} مبارك! ربحت ${fmt(amount)} 🪙`
-          : `${foods[win][0]} لم يحالفك الحظ هذه المرة`;
-        $("history").textContent = `${foods[win][0]} ${$("history").textContent}`.slice(0, 32);
-        setTimeout(() => {
-          bets = Array(8).fill(0);
-          itemButtons.forEach(button => button.querySelector(".bet-amount").textContent = "");
-          running = false;
-          itemButtons.forEach(button => button.classList.remove("selected"));
-          $("wheel").classList.remove("hot");
-          startRound();
-        }, 1800);
-      }
-      hop();
-    }
-
-    $("fullscreen").onclick = () => {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else document.documentElement.requestFullscreen?.();
-    };
-    startRound();
-  </script>
+<main id="app">
+<h1>غريدي لمة</h1>
+<div class="topbar">
+<button id="full" class="box">⛶ ملء الشاشة</button>
+<button id="music" class="box">🎵 الموسيقى</button>
+<div class="box">🪙 <span id="wallet"></span></div>
+</div>
+<div id="wheel"><div id="mid"><span>اختر صنفًا</span><b id="timer"></b></div></div>
+<div id="msg" aria-live="polite">حدِّد المبلغ، ثم اختر الصنف</div>
+<div id="chips"></div>
+<div class="lbl">آخر النتائج</div>
+<div id="hist"></div>
+<p>تُمنح 20 مليونًا كل يوم مجانًا، مع هدية مليار مرة واحدة. لا تُشترى ولا تُسحب.</p>
+</main>
+<div id="fx"></div>
+<div id="result"></div>
+<script>
+const I=p=>`<svg viewBox="0 0 64 64" width="1.3em" height="1.3em" style="vertical-align:middle;filter:drop-shadow(0 3px 2px #0007)" stroke="#4a1d00" stroke-width="2" stroke-linejoin="round">${p}</svg>`;
+const sh='<ellipse cx="23" cy="25" rx="7" ry="4" fill="#fff" opacity=".6" stroke="none" transform="rotate(-35 23 25)"/>';
+const F=[
+ [I('<circle cx="32" cy="36" r="23" fill="#e5261f"/><path d="M32 19l-13-6 11 1 2-9 3 9 11-1z" fill="#2e9e3f"/>'+sh),5],
+ [I('<ellipse cx="32" cy="29" rx="13" ry="24" fill="#ffd21f"/><path d="M22 17l20 20M20 27l18 18M42 17L22 37M44 27L26 45" stroke="#d99a00"/><path d="M32 62Q8 52 14 26Q20 48 32 50Q44 48 50 26Q56 52 32 62z" fill="#43a83c"/>'),5],
+ [I('<path d="M40 18Q52 26 44 34L10 60Q6 60 8 54L28 22Q33 14 40 18z" fill="#ff8a1c"/><path d="M39 20Q36 4 46 6Q46 12 43 18Q52 6 58 12Q54 20 44 23z" fill="#2e9e3f"/><path d="M26 30l8 5M18 42l7 4" fill="none"/>'),5],
+ [I('<path d="M32 16C56 8 62 30 54 46C48 62 40 54 32 58C24 54 16 62 10 46C2 30 8 8 32 16z" fill="#36b34a"/><path d="M30 16Q28 6 36 4l3 5q-5 1-4 7z" fill="#7a9a1f"/>'+sh),5],
+ [I('<path d="M30 40L14 56q-8 6-8-2q-6-6 4-8l14-14z" fill="#fff3dc"/><path d="M22 34C20 10 44 2 56 14C66 30 46 50 30 42z" fill="#d9781f"/>'+sh),10],
+ [I('<path d="M52 20C40 2 8 10 10 36C12 54 34 60 44 50L36 40C28 46 22 38 24 30C28 20 42 20 46 30z" fill="#ff8460"/><path d="M52 20l10-6-2 12 4 8-18-4z" fill="#e5482f"/><path d="M14 26l11 5M14 44l12-8M28 55l4-13M30 14l2 10" fill="none"/><circle cx="40" cy="45" r="2" fill="#222"/>'),15],
+ [I('<path d="M44 32L62 16v32z" fill="#1565c0"/><path d="M4 32C14 10 40 12 50 32C40 52 14 54 4 32z" fill="#35b6e8"/><circle cx="15" cy="28" r="3" fill="#fff"/><path d="M25 20q8 12 0 24" fill="none"/>'),25],
+ [I('<path d="M10 26C14 6 44 6 56 20C68 38 44 60 24 54C6 50 20 38 10 26z" fill="#c9352b"/><path d="M16 27C20 13 42 13 50 24C58 37 42 52 27 48C15 45 25 37 16 27z" fill="#e8645a"/><circle cx="38" cy="30" r="7" fill="#fff0dc"/>'),45]
+];
+document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute"><defs>'+[['r','#ff7a6b','#a80f18'],['o','#ffc15a','#b85a00'],['g','#9be85a','#1c7a25'],['p','#c27bff','#4b148c'],['b','#7fe3ff','#0b6fb8']].map(([n,a,b])=>`<radialGradient id="g${n}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join('')+'</defs></svg>');
+F.splice(0,8,
+ [I('<path d="M34 30L16 50q2 10-7 8q-8-1-4-8q0-6 10-5l14-20z" fill="#fff6e6"/><ellipse cx="40" cy="24" rx="21" ry="18" fill="url(#go)" transform="rotate(-40 40 24)"/>'+'<path d="M32 16q8-9 18-4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>'),10],
+ [I('<path d="M8 58L58 8" stroke="#d8a45a" stroke-width="5"/><g fill="url(#gr)"><rect x="13" y="35" width="18" height="18" rx="6" transform="rotate(-45 22 44)"/><rect x="33" y="15" width="18" height="18" rx="6" transform="rotate(-45 42 24)"/></g><rect x="24" y="26" width="16" height="12" rx="3" fill="url(#gg)" transform="rotate(-45 32 32)"/>'),15],
+ [I('<path d="M42 32L62 14q-6 18 0 36z" fill="url(#go)"/><path d="M3 33C12 8 42 10 50 32C40 56 12 56 3 33z" fill="url(#gb)"/><path d="M22 16q10-14 20 3" fill="url(#go)"/><circle cx="15" cy="29" r="5" fill="#fff"/><circle cx="14" cy="29" r="2" fill="#111"/>'),25],
+ [I('<path d="M8 24C16 4 48 6 58 24C66 46 40 62 22 56C4 50 18 38 8 24z" fill="url(#gr)"/><path d="M15 24C24 12 44 14 51 27C55 41 40 50 27 47" fill="none" stroke="#ffe9d6" stroke-width="5" stroke-linecap="round"/><circle cx="33" cy="31" r="7" fill="#fff3e0"/>'),45],
+ [I('<path d="M27 36h10l3 24H24z" fill="#b9dd7a"/><g fill="url(#gg)"><circle cx="18" cy="28" r="13"/><circle cx="46" cy="28" r="13"/><circle cx="32" cy="18" r="15"/><circle cx="32" cy="33" r="11"/></g>'),5],
+ [I('<path d="M40 16C58 28 52 52 32 58C10 64 2 44 16 36C28 30 28 14 40 16z" fill="url(#gp)"/><path d="M34 18L38 8l6 3l8-7l3 5l-6 7l6 10l-10-4l-3 7z" fill="url(#gg)"/>'),5],
+ [I('<path d="M38 18Q54 24 44 36L9 61Q4 61 6 56L26 24Q31 13 38 18z" fill="url(#go)"/><path d="M38 20Q28 4 40 4l3 10q4-14 13-9l-7 13q14-6 13 5q-10 8-18 1z" fill="url(#gg)"/><path d="M25 32l8 5M17 45l6 4" fill="none"/>'),5],
+ [I('<circle cx="32" cy="37" r="24" fill="url(#gr)"/><path d="M32 21l-15-4l12-3l-1-11l8 10l11-4l-6 10z" fill="url(#gg)"/><ellipse cx="22" cy="29" rx="7" ry="4" fill="#fff" opacity=".6" stroke="none" transform="rotate(-35 22 29)"/>'),5]
+);
+let ac;
+function tone(f,d=.15,v=.15,at=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const t=ac.currentTime+at;[[1,1],[2.01,.4]].forEach(([m,k])=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*m;g.gain.setValueAtTime(v*k,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)})}catch(e){}}
+const $=i=>document.getElementById(i),fmt=n=>n>=1e9?+(n/1e9).toFixed(2)+'B':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'K':n;
+const DAILY=2e7,today=new Date().toDateString();
+let w={coins:0,day:''},bet=1e5,bets={},left=0,busy=false,hist=[],fxT;
+try{w=JSON.parse(localStorage.getItem('lamma-wallet'))||w}catch(e){}
+if(w.day!==today){w.coins+=DAILY;w.day=today}
+if(!w.test20){w.coins=Math.max(w.coins,2e7);w.test20=true}
+if(!w.plus100){w.coins+=1e8;w.plus100=true}
+if(!w.plus1b){w.coins+=1e9;w.plus1b=true}
+function burst(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<n;i++){const c=document.createElement('i');c.textContent=i%3?'✦':'🪙';c.style.cssText='position:fixed;left:50%;top:42%;color:#ffe45e;font-style:normal;pointer-events:none;z-index:22;text-shadow:0 0 10px #ffb300;font-size:'+(16+Math.random()*22)+'px';document.body.append(c);const a=Math.random()*6.3,r=90+Math.random()*240;c.animate([{transform:'none'},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) rotate(540deg)`,opacity:1,offset:.7},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r+170}px)`,opacity:0}],{duration:1000+Math.random()*700,easing:'ease-out'}).onfinish=()=>c.remove()}}
+function save(){$('wallet').textContent=w.coins.toLocaleString('en');try{localStorage.setItem('lamma-wallet',JSON.stringify(w))}catch(e){}}
+function showFx(kind,win,got){
+ const f=$('fx'),r=$('result'),app=$('app');
+ clearTimeout(fxT);
+ f.className='';r.className='';void f.offsetWidth;
+ f.className=kind;
+ r.innerHTML=`<div>${F[win][0]}</div><div class="amt">${got?`+${fmt(got)} 🪙`:'حظ أوفر 🌙'}</div>`;
+ r.className='show'+(kind==='lose'?' lose':'');
+ if(kind==='lose'){app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake')}
+ fxT=setTimeout(()=>{f.className='';r.className='';app.classList.remove('shake')},1650);
+}
+const btns=F.map(([e,m],i)=>{
+ const b=document.createElement('button'),a=(i+.5)*Math.PI/4;
+ b.style.left=50+38*Math.sin(a)+'%';b.style.top=50-38*Math.cos(a)+'%';
+ b.innerHTML=`<span>${e}</span>×${m}<small hidden></small>`;
+ b.onclick=()=>{
+  if(busy)return;
+  if(w.coins<bet){$('msg').textContent='رصيدك لا يكفي. خفِّض المبلغ، أو عُد غدًا.';return}
+  w.coins-=bet;save();tone(988,.12);tone(1319,.25,.12,.07);bets[i]=(bets[i]||0)+bet;
+  const s=b.querySelector('small');s.hidden=false;s.textContent=fmt(bets[i]);
+ };
+ $('wheel').append(b);return b;
+});
+[1e5,5e5,1e6,5e6,1e8,1e9].forEach((v,k)=>{
+ const c=document.createElement('button');c.textContent=fmt(v);if(!k)c.className='on';
+ c.onclick=()=>{bet=v;[...$('chips').children].forEach(x=>x.className=x===c?'on':'')};
+ $('chips').append(c);
+});
+function start(){
+ left=20;$('timer').textContent=left;$('msg').textContent='ضع اختيارك الآن';
+ const t=setInterval(()=>{$('timer').textContent=--left||'';if(left&&left<4)tone(700,.12,.2);if(!left){clearInterval(t);spin()}},1000);
+}
+function pick(){let r=Math.random()*F.reduce((s,f)=>s+1/f[1],0);return F.findIndex(f=>(r-=1/f[1])<=0)}
+function spin(){
+ busy=true;$('msg').textContent='تدور العجلة الآن…';
+ const win=pick(),steps=32+win;let n=0;
+ (function hop(){
+  btns.forEach((b,i)=>b.classList.toggle('hot',i===n%8));
+  if(n<steps){tone(420+(n%8)*45,.07,.12);n++;setTimeout(hop,50+(n/steps)**3*280);return}
+  const got=(bets[win]||0)*F[win][1];w.coins+=got;save();
+  btns.forEach(b=>b.classList.remove('hot'));
+  btns[win].classList.add('win');
+  $('wheel').classList.add('glow');
+  if(got){burst(90)}
+  showFx(got?'win':'lose',win,got);
+  if(got)[523,659,784,1047,1319].forEach((f,k)=>tone(f,.4,.15,k*.11));else{tone(220,.3);tone(165,.5,.15,.18)}
+  $('msg').innerHTML=F[win][0]+(got?` مبارك! ربحتَ ${fmt(got)}`:Object.keys(bets).length?' لم يحالفك الحظ هذه المرة':' نتيجة الجولة');
+  hist=[F[win][0],...hist].slice(0,8);$('hist').innerHTML=hist.join(' ');
+  setTimeout(()=>{
+   bets={};busy=false;
+   btns.forEach(b=>{b.classList.remove('win');b.querySelector('small').hidden=true});
+   $('wheel').classList.remove('glow');
+   start();
+  },1800);
+ })();
+}
+save();start();
+const mel=[523,0,659,784,880,0,784,659,587,0,659,784,659,587,523,0],bass=[131,165,147,196];
+let song,step=0;
+$('music').onclick=()=>{
+ if(song){clearInterval(song);song=0;$('music').textContent='🎵 الموسيقى';return}
+ $('music').textContent='⏸ إيقاف الموسيقى';
+ const play=()=>{if(document.hidden)return;const f=mel[step%16];if(f)tone(f,.45,.05);if(step%4===0)tone(bass[step/4%4],1.2,.08);step++};
+ play();song=setInterval(play,300);
+};
+$('full').onclick=()=>{const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else if(d.requestFullscreen)d.requestFullscreen().catch(()=>{$('msg').textContent='ملء الشاشة غير متاح هنا'});else $('msg').textContent='ملء الشاشة غير متاح هنا'};
+</script>
 </body>
 </html>
